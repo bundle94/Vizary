@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dotnet --version)",
+      "Bash(docker --version)",
+      "Bash(brew list *)",
+      "Bash(brew services *)",
+      "Bash(brew --version)",
+      "Bash(mkdir -p backend/src backend/tests scoring-service/app frontend database)",
+      "Bash(dotnet new *)",
+      "Bash(dotnet build *)",
+      "Bash(dotnet tool *)"
+    ]
+  }
+}

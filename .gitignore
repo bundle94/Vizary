@@ -1,0 +1,19 @@
+# Backend (.NET)
+backend/**/bin/
+backend/**/obj/
+
+# Frontend (Node)
+frontend/node_modules/
+frontend/dist/
+
+# Scoring service (Python)
+scoring-service/.venv/
+scoring-service/**/__pycache__/
+scoring-service/**/*.pyc
+
+# Env
+.env
+
+# Logs
+*.log
+logfile

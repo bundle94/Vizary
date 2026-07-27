@@ -1,0 +1,26 @@
+using Microsoft.EntityFrameworkCore;
+using VisaConsultation.Domain.Entities;
+
+namespace VisaConsultation.Infrastructure.Persistence;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Country> Countries => Set<Country>();
+    public DbSet<ScoringFactor> ScoringFactors => Set<ScoringFactor>();
+    public DbSet<ConsultationQuestion> ConsultationQuestions => Set<ConsultationQuestion>();
+    public DbSet<QuestionOption> QuestionOptions => Set<QuestionOption>();
+    public DbSet<EligibilityThreshold> EligibilityThresholds => Set<EligibilityThreshold>();
+    public DbSet<MenuItem> MenuItems => Set<MenuItem>();
+    public DbSet<ConsultationSession> ConsultationSessions => Set<ConsultationSession>();
+    public DbSet<ConsultationAnswer> ConsultationAnswers => Set<ConsultationAnswer>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+}

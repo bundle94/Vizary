@@ -1,0 +1,41 @@
+using VisaConsultation.Application.Common;
+using VisaConsultation.Domain.Entities;
+
+namespace VisaConsultation.Application.Interfaces;
+
+public interface IUserRepository : IRepository<User>
+{
+    Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
+}
+
+public interface ICountryRepository : IRepository<Country>
+{
+}
+
+public interface IScoringFactorRepository : IRepository<ScoringFactor>
+{
+    Task<ScoringFactor?> GetByKeyAsync(string key, CancellationToken ct = default);
+}
+
+public interface IConsultationQuestionRepository : IRepository<ConsultationQuestion>
+{
+    Task<List<ConsultationQuestion>> GetActiveWithOptionsAsync(CancellationToken ct = default);
+    Task<List<ConsultationQuestion>> GetAllWithOptionsAsync(CancellationToken ct = default);
+    Task<ConsultationQuestion?> GetByIdWithOptionsAsync(Guid id, CancellationToken ct = default);
+    Task<List<QuestionOption>> GetOptionsByIdsAsync(IEnumerable<Guid> optionIds, CancellationToken ct = default);
+}
+
+public interface IEligibilityThresholdRepository : IRepository<EligibilityThreshold>
+{
+}
+
+public interface IMenuItemRepository : IRepository<MenuItem>
+{
+}
+
+public interface IConsultationSessionRepository : IRepository<ConsultationSession>
+{
+    Task<List<ConsultationSession>> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
+    Task<ConsultationSession?> GetByIdWithDetailsAsync(Guid id, CancellationToken ct = default);
+    Task<List<ConsultationSession>> GetAllWithDetailsAsync(CancellationToken ct = default);
+}

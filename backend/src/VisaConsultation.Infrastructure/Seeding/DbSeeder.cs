@@ -1,0 +1,164 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using VisaConsultation.Application.Interfaces;
+using VisaConsultation.Domain.Entities;
+using VisaConsultation.Domain.Enums;
+using VisaConsultation.Infrastructure.Persistence;
+
+namespace VisaConsultation.Infrastructure.Seeding;
+
+public static class DbSeeder
+{
+    public static async Task SeedAsync(AppDbContext context, IPasswordHasher passwordHasher, IConfiguration configuration)
+    {
+        await SeedAdminAsync(context, passwordHasher, configuration);
+        await SeedCountriesAsync(context);
+        await SeedScoringFactorsAsync(context);
+        await SeedThresholdsAsync(context);
+        await SeedQuestionsAsync(context);
+        await SeedMenuAsync(context);
+        await context.SaveChangesAsync();
+    }
+
+    private static async Task SeedAdminAsync(AppDbContext context, IPasswordHasher passwordHasher, IConfiguration configuration)
+    {
+        if (await context.Users.AnyAsync(u => u.Role == UserRole.Admin)) return;
+
+        var email = configuration["SeedAdmin:Email"] ?? "admin@visaconsult.local";
+        var password = configuration["SeedAdmin:Password"] ?? "Admin@12345";
+        var fullName = configuration["SeedAdmin:FullName"] ?? "Platform Admin";
+
+        context.Users.Add(new User
+        {
+            Id = Guid.NewGuid(),
+            Email = email.ToLowerInvariant(),
+            PasswordHash = passwordHasher.Hash(password),
+            FullName = fullName,
+            Role = UserRole.Admin,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        });
+    }
+
+    private static async Task SeedCountriesAsync(AppDbContext context)
+    {
+        if (await context.Countries.AnyAsync()) return;
+
+        var countries = new (string Name, string Iso, CountryRiskCategory Risk)[]
+        {
+            ("Syria", "SY", CountryRiskCategory.War),
+            ("Yemen", "YE", CountryRiskCategory.War),
+            ("Afghanistan", "AF", CountryRiskCategory.War),
+            ("Ukraine", "UA", CountryRiskCategory.War),
+            ("Venezuela", "VE", CountryRiskCategory.EconomicallyUnstable),
+            ("Zimbabwe", "ZW", CountryRiskCategory.EconomicallyUnstable),
+            ("Lebanon", "LB", CountryRiskCategory.EconomicallyUnstable),
+            ("United States", "US", CountryRiskCategory.None),
+            ("United Kingdom", "GB", CountryRiskCategory.None),
+            ("Canada", "CA", CountryRiskCategory.None),
+            ("Ireland", "IE", CountryRiskCategory.None),
+            ("Germany", "DE", CountryRiskCategory.None),
+            ("Nigeria", "NG", CountryRiskCategory.None),
+            ("India", "IN", CountryRiskCategory.None),
+            ("Philippines", "PH", CountryRiskCategory.None)
+        };
+
+        context.Countries.AddRange(countries.Select(c => new Country
+        {
+            Id = Guid.NewGuid(),
+            Name = c.Name,
+            IsoCode = c.Iso,
+            RiskCategory = c.Risk
+        }));
+    }
+
+    private static async Task SeedScoringFactorsAsync(AppDbContext context)
+    {
+        if (await context.ScoringFactors.AnyAsync()) return;
+
+        context.ScoringFactors.Add(new ScoringFactor
+        {
+            Id = Guid.NewGuid(),
+            Key = "FLAGGED_COUNTRY",
+            Description = "Applicant's country of origin is war-affected, economically unstable, or sanctioned",
+            PointsImpact = -10,
+            IsActive = true
+        });
+    }
+
+    private static async Task SeedThresholdsAsync(AppDbContext context)
+    {
+        if (await context.EligibilityThresholds.AnyAsync()) return;
+
+        context.EligibilityThresholds.AddRange(
+            new EligibilityThreshold { Id = Guid.NewGuid(), MinScore = 70, MaxScore = 100, Outcome = EligibilityOutcome.Eligible, Label = "Likely Eligible" },
+            new EligibilityThreshold { Id = Guid.NewGuid(), MinScore = 40, MaxScore = 69, Outcome = EligibilityOutcome.Conditional, Label = "Conditional — Further Review Recommended" },
+            new EligibilityThreshold { Id = Guid.NewGuid(), MinScore = 0, MaxScore = 39, Outcome = EligibilityOutcome.NotEligible, Label = "Not Currently Eligible" }
+        );
+    }
+
+    private static async Task SeedQuestionsAsync(AppDbContext context)
+    {
+        if (await context.ConsultationQuestions.AnyAsync()) return;
+
+        AddQuestion(context, "What is your current employment status?", 1,
+            ("Employed full-time", 15), ("Self-employed / business owner", 12), ("Employed part-time", 10), ("Unemployed", -10));
+
+        AddQuestion(context, "Have you traveled internationally before?", 2,
+            ("Yes, I have traveled internationally before", 15), ("No, I have never traveled internationally", -10));
+
+        AddQuestion(context, "Do you have sufficient funds to cover your trip?", 3,
+            ("Yes, I can prove sufficient funds for the entire trip", 20), ("I have partial funds", 8), ("No, I do not have sufficient funds", -5));
+
+        AddQuestion(context, "What ties do you have to your home country (family, property, job)?", 4,
+            ("Strong ties (property, family, stable job)", 15), ("Some ties", 7), ("No significant ties", -5));
+
+        AddQuestion(context, "How clear and well-documented is the purpose of your visit?", 5,
+            ("Clear, documented purpose (itinerary, invitation, etc.)", 15), ("Vague or undocumented purpose", 3));
+
+        AddQuestion(context, "Do you have a valid sponsor or invitation letter?", 6,
+            ("Yes, I have a valid sponsor/invitation letter", 10), ("No sponsor or invitation letter", 0));
+
+        AddQuestion(context, "What is your highest level of education?", 7,
+            ("Bachelor's degree or higher", 10), ("High school diploma", 5), ("No formal education", 0));
+    }
+
+    private static void AddQuestion(AppDbContext context, string text, int order, params (string Label, int Score)[] options)
+    {
+        var question = new ConsultationQuestion
+        {
+            Id = Guid.NewGuid(),
+            Text = text,
+            DisplayOrder = order,
+            IsActive = true
+        };
+
+        for (var i = 0; i < options.Length; i++)
+        {
+            question.Options.Add(new QuestionOption
+            {
+                Id = Guid.NewGuid(),
+                QuestionId = question.Id,
+                Label = options[i].Label,
+                ScoreValue = options[i].Score,
+                DisplayOrder = i + 1
+            });
+        }
+
+        context.ConsultationQuestions.Add(question);
+    }
+
+    private static async Task SeedMenuAsync(AppDbContext context)
+    {
+        if (await context.MenuItems.AnyAsync()) return;
+
+        context.MenuItems.AddRange(
+            new MenuItem { Id = Guid.NewGuid(), Label = "Home", Path = "/", Icon = "Home", DisplayOrder = 1, IsActive = true, VisibleToRoles = MenuVisibility.All },
+            new MenuItem { Id = Guid.NewGuid(), Label = "Consultation", Path = "/consultation", Icon = "ClipboardList", DisplayOrder = 2, IsActive = true, VisibleToRoles = MenuVisibility.All },
+            new MenuItem { Id = Guid.NewGuid(), Label = "My Results", Path = "/my-results", Icon = "History", DisplayOrder = 3, IsActive = true, VisibleToRoles = MenuVisibility.Member },
+            new MenuItem { Id = Guid.NewGuid(), Label = "Admin", Path = "/admin", Icon = "Settings", DisplayOrder = 4, IsActive = true, VisibleToRoles = MenuVisibility.Admin },
+            new MenuItem { Id = Guid.NewGuid(), Label = "Login", Path = "/login", Icon = "LogIn", DisplayOrder = 5, IsActive = true, VisibleToRoles = MenuVisibility.Guest },
+            new MenuItem { Id = Guid.NewGuid(), Label = "Register", Path = "/register", Icon = "UserPlus", DisplayOrder = 6, IsActive = true, VisibleToRoles = MenuVisibility.Guest }
+        );
+    }
+}
