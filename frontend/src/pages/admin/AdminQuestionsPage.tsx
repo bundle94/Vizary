@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import { apiClient, extractErrorMessage } from '../../lib/apiClient';
-import type { AdminQuestionDto, QuestionScoreSummaryDto, UpsertQuestionOptionRequest } from '../../types/api';
+import type { AdminQuestionDto, CountryDto, QuestionScoreSummaryDto, UpsertQuestionOptionRequest } from '../../types/api';
 import { Badge, Button, Card, ErrorAlert, PageHeader } from '../../components/ui';
 
 interface OptionDraft {
@@ -15,17 +15,28 @@ interface QuestionDraft {
   text: string;
   displayOrder: number;
   isActive: boolean;
+  isGeneral: boolean;
+  countryIds: string[];
   options: OptionDraft[];
 }
 
 function toDraft(q?: AdminQuestionDto): QuestionDraft {
   if (!q) {
-    return { text: '', displayOrder: 1, isActive: true, options: [{ label: '', scoreValue: 0, displayOrder: 1 }] };
+    return {
+      text: '',
+      displayOrder: 1,
+      isActive: true,
+      isGeneral: true,
+      countryIds: [],
+      options: [{ label: '', scoreValue: 0, displayOrder: 1 }],
+    };
   }
   return {
     text: q.text,
     displayOrder: q.displayOrder,
     isActive: q.isActive,
+    isGeneral: q.isGeneral,
+    countryIds: q.countryIds,
     options: q.options.map((o) => ({ id: o.id, label: o.label, scoreValue: o.scoreValue, displayOrder: o.displayOrder })),
   };
 }
@@ -67,14 +78,72 @@ function OptionEditor({ options, onChange }: { options: OptionDraft[]; onChange:
   );
 }
 
+function CountryCheckboxDropdown({
+  countries,
+  selectedIds,
+  onChange,
+}: {
+  countries: CountryDto[];
+  selectedIds: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const toggle = (id: string) =>
+    onChange(selectedIds.includes(id) ? selectedIds.filter((s) => s !== id) : [...selectedIds, id]);
+
+  const label = selectedIds.length === 0 ? 'Select countries…' : `${selectedIds.length} countr${selectedIds.length === 1 ? 'y' : 'ies'} selected`;
+
+  return (
+    <div className="relative" ref={containerRef}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-64 items-center justify-between rounded-md border border-slate-300 px-3 py-2 text-left text-sm"
+      >
+        <span className={selectedIds.length === 0 ? 'text-slate-400' : 'text-slate-700'}>{label}</span>
+        <ChevronDown className="h-4 w-4 text-slate-400" />
+      </button>
+      {open && (
+        <div className="absolute z-20 mt-1 max-h-64 w-64 overflow-y-auto rounded-md border border-slate-200 bg-white p-2 shadow-lg">
+          {countries.map((country) => (
+            <label key={country.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-50">
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(country.id)}
+                onChange={() => toggle(country.id)}
+                className="h-4 w-4"
+              />
+              {country.name}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function QuestionForm({
   draft,
+  countries,
   onChange,
   onSave,
   onCancel,
   saving,
 }: {
   draft: QuestionDraft;
+  countries: CountryDto[];
   onChange: (d: QuestionDraft) => void;
   onSave: () => void;
   onCancel?: () => void;
@@ -107,6 +176,37 @@ function QuestionForm({
       </div>
 
       <div>
+        <label className="mb-1 block text-xs font-medium text-slate-500">Applies to</label>
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-1.5 text-sm text-slate-600">
+            <input
+              type="radio"
+              checked={draft.isGeneral}
+              onChange={() => onChange({ ...draft, isGeneral: true })}
+              className="h-4 w-4"
+            />
+            General (every applicant)
+          </label>
+          <label className="flex items-center gap-1.5 text-sm text-slate-600">
+            <input
+              type="radio"
+              checked={!draft.isGeneral}
+              onChange={() => onChange({ ...draft, isGeneral: false })}
+              className="h-4 w-4"
+            />
+            Specific countries
+          </label>
+          {!draft.isGeneral && (
+            <CountryCheckboxDropdown
+              countries={countries}
+              selectedIds={draft.countryIds}
+              onChange={(countryIds) => onChange({ ...draft, countryIds })}
+            />
+          )}
+        </div>
+      </div>
+
+      <div>
         <p className="mb-1 text-xs font-medium text-slate-500">Answer options (score contributes to the 0-100 total)</p>
         <OptionEditor options={draft.options} onChange={(options) => onChange({ ...draft, options })} />
       </div>
@@ -127,6 +227,7 @@ function QuestionForm({
 
 export function AdminQuestionsPage() {
   const [questions, setQuestions] = useState<AdminQuestionDto[]>([]);
+  const [countries, setCountries] = useState<CountryDto[]>([]);
   const [summary, setSummary] = useState<QuestionScoreSummaryDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -140,15 +241,19 @@ export function AdminQuestionsPage() {
     Promise.all([
       apiClient.get<AdminQuestionDto[]>('/api/admin/questions'),
       apiClient.get<QuestionScoreSummaryDto>('/api/admin/questions/score-summary'),
+      apiClient.get<CountryDto[]>('/api/admin/countries'),
     ])
-      .then(([qRes, sRes]) => {
+      .then(([qRes, sRes, cRes]) => {
         setQuestions(qRes.data.sort((a, b) => a.displayOrder - b.displayOrder));
         setSummary(sRes.data);
+        setCountries(cRes.data.sort((a, b) => a.name.localeCompare(b.name)));
       })
       .finally(() => setLoading(false));
   };
 
   useEffect(load, []);
+
+  const countryName = (id: string) => countries.find((c) => c.id === id)?.name ?? 'Unknown';
 
   const toRequestOptions = (options: OptionDraft[]): UpsertQuestionOptionRequest[] =>
     options.map((o) => ({ id: o.id ?? null, label: o.label, scoreValue: o.scoreValue, displayOrder: o.displayOrder }));
@@ -167,6 +272,8 @@ export function AdminQuestionsPage() {
         text: editDraft.text,
         displayOrder: editDraft.displayOrder,
         isActive: editDraft.isActive,
+        isGeneral: editDraft.isGeneral,
+        countryIds: editDraft.countryIds,
         options: toRequestOptions(editDraft.options),
       });
       setEditingId(null);
@@ -186,6 +293,8 @@ export function AdminQuestionsPage() {
         text: newDraft.text,
         displayOrder: newDraft.displayOrder,
         isActive: newDraft.isActive,
+        isGeneral: newDraft.isGeneral,
+        countryIds: newDraft.countryIds,
         options: toRequestOptions(newDraft.options),
       });
       setCreating(false);
@@ -213,25 +322,46 @@ export function AdminQuestionsPage() {
       <PageHeader title="Consultation Questions" description="Each question's options carry the score that feeds the eligibility model." />
 
       {summary && (
-        <Card className={`mb-6 ${summary.isBalanced ? 'bg-emerald-50 ring-1 ring-emerald-200' : 'bg-amber-50 ring-1 ring-amber-200'}`}>
-          <div className="flex items-center gap-3">
-            {summary.isBalanced ? (
-              <CheckCircle2 className="h-6 w-6 text-emerald-600" />
-            ) : (
-              <AlertTriangle className="h-6 w-6 text-amber-600" />
-            )}
-            <div>
-              <p className="font-semibold text-slate-800">
-                Active questions' best-case scores sum to {summary.totalMaxScore} / 100
-              </p>
-              <p className="text-xs text-slate-500">
-                {summary.isBalanced
-                  ? 'Scoring is balanced — a perfect quiz yields exactly 100 points.'
-                  : 'Adjust option scores so the maximum achievable total is exactly 100.'}
-              </p>
+        <div className="mb-6 space-y-3">
+          <Card className={summary.generalIsBalanced ? 'bg-emerald-50 ring-1 ring-emerald-200' : 'bg-amber-50 ring-1 ring-amber-200'}>
+            <div className="flex items-center gap-3">
+              {summary.generalIsBalanced ? (
+                <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+              ) : (
+                <AlertTriangle className="h-6 w-6 text-amber-600" />
+              )}
+              <div>
+                <p className="font-semibold text-slate-800">
+                  General questions' best-case scores sum to {summary.generalMaxScore} / 100
+                </p>
+                <p className="text-xs text-slate-500">
+                  {summary.generalIsBalanced
+                    ? 'Baseline scoring is balanced — a perfect quiz yields exactly 100 points for any country with no specific questions.'
+                    : 'Adjust general option scores so the maximum achievable baseline total is exactly 100.'}
+                </p>
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+
+          {summary.perCountry.length > 0 && (
+            <Card>
+              <p className="mb-2 text-sm font-semibold text-slate-800">Per-country totals (general + country-specific)</p>
+              <ul className="space-y-1">
+                {summary.perCountry.map((c) => (
+                  <li key={c.countryId} className="flex items-center justify-between rounded-md bg-slate-50 px-3 py-1.5 text-sm">
+                    <span className="text-slate-600">{c.countryName}</span>
+                    <span className="flex items-center gap-2">
+                      <span className="text-slate-500">
+                        {summary.generalMaxScore} + {c.countrySpecificMaxScore} = {c.totalMaxScore}
+                      </span>
+                      <Badge tone={c.isBalanced ? 'green' : 'amber'}>{c.isBalanced ? 'Balanced' : 'Unbalanced'}</Badge>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
       )}
 
       {error && (
@@ -249,7 +379,14 @@ export function AdminQuestionsPage() {
           {questions.map((question) => (
             <Card key={question.id}>
               {editingId === question.id ? (
-                <QuestionForm draft={editDraft} onChange={setEditDraft} onSave={saveEdit} onCancel={() => setEditingId(null)} saving={saving} />
+                <QuestionForm
+                  draft={editDraft}
+                  countries={countries}
+                  onChange={setEditDraft}
+                  onSave={saveEdit}
+                  onCancel={() => setEditingId(null)}
+                  saving={saving}
+                />
               ) : (
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -257,8 +394,11 @@ export function AdminQuestionsPage() {
                       <p className="font-medium text-slate-800">
                         {question.displayOrder}. {question.text}
                       </p>
-                      <div className="mt-1 flex items-center gap-2">
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
                         <Badge tone={question.isActive ? 'green' : 'slate'}>{question.isActive ? 'Active' : 'Inactive'}</Badge>
+                        <Badge tone={question.isGeneral ? 'slate' : 'amber'}>
+                          {question.isGeneral ? 'General' : question.countryIds.map(countryName).join(', ') || 'No countries selected'}
+                        </Badge>
                         <span className="text-xs text-slate-400">
                           max {question.options.length ? Math.max(...question.options.map((o) => o.scoreValue)) : 0} pts
                         </span>
@@ -293,6 +433,7 @@ export function AdminQuestionsPage() {
             {creating ? (
               <QuestionForm
                 draft={newDraft}
+                countries={countries}
                 onChange={setNewDraft}
                 onSave={saveNew}
                 onCancel={() => setCreating(false)}

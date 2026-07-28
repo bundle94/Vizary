@@ -10,8 +10,8 @@ public class ConsultationController(IConsultationService consultationService, IQ
 {
     [HttpGet("questions")]
     [AllowAnonymous]
-    public async Task<ActionResult<List<QuestionDto>>> GetQuestions(CancellationToken ct) =>
-        Ok(await questionService.GetActiveQuestionsAsync(ct));
+    public async Task<ActionResult<List<QuestionDto>>> GetQuestions([FromQuery] Guid destinationCountryId, CancellationToken ct) =>
+        Ok(await questionService.GetActiveQuestionsForCountryAsync(destinationCountryId, ct));
 
     [HttpPost("submit")]
     [AllowAnonymous]

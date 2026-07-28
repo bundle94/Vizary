@@ -1,8 +1,21 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, ClipboardCheck, Globe2, ShieldCheck } from 'lucide-react';
+import { apiClient } from '../lib/apiClient';
+import type { TestimonialDto } from '../types/api';
 import { Button, Card } from '../components/ui';
+import { TestimonialsSection } from '../components/TestimonialsSection';
 
 export function LandingPage() {
+  const [testimonials, setTestimonials] = useState<TestimonialDto[]>([]);
+
+  useEffect(() => {
+    apiClient
+      .get<TestimonialDto[]>('/api/testimonials')
+      .then((res) => setTestimonials(res.data))
+      .catch(() => setTestimonials([]));
+  }, []);
+
   return (
     <div className="space-y-12">
       <section className="rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 px-8 py-16 text-center text-white shadow-lg">
@@ -45,6 +58,8 @@ export function LandingPage() {
           <p className="mt-1 text-sm text-slate-500">Every factor is configured and auditable — no black-box guessing.</p>
         </Card>
       </section>
+
+      <TestimonialsSection testimonials={testimonials} />
     </div>
   );
 }

@@ -15,7 +15,8 @@ public class QuestionServiceTests
             Id = Guid.NewGuid(),
             Text = $"Question {order}",
             DisplayOrder = order,
-            IsActive = true
+            IsActive = true,
+            IsGeneral = true
         };
 
         var i = 0;
@@ -34,6 +35,14 @@ public class QuestionServiceTests
         return question;
     }
 
+    private static QuestionService BuildService(List<ConsultationQuestion> questions, out Mock<ICountryRepository> countryRepository)
+    {
+        var repo = new Mock<IConsultationQuestionRepository>();
+        repo.Setup(r => r.GetActiveWithOptionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(questions);
+        countryRepository = new Mock<ICountryRepository>();
+        return new QuestionService(repo.Object, countryRepository.Object);
+    }
+
     [Fact]
     public async Task GetScoreSummaryAsync_ReturnsBalanced_WhenMaxOptionsSumTo100()
     {
@@ -44,16 +53,14 @@ public class QuestionServiceTests
             Question(3, 65, 0)      // max 65 -> total 100
         };
 
-        var repo = new Mock<IConsultationQuestionRepository>();
-        repo.Setup(r => r.GetActiveWithOptionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(questions);
-
-        var service = new QuestionService(repo.Object);
+        var service = BuildService(questions, out _);
 
         var summary = await service.GetScoreSummaryAsync();
 
-        Assert.Equal(100, summary.TotalMaxScore);
-        Assert.True(summary.IsBalanced);
+        Assert.Equal(100, summary.GeneralMaxScore);
+        Assert.True(summary.GeneralIsBalanced);
         Assert.Equal(3, summary.PerQuestion.Count);
+        Assert.Empty(summary.PerCountry);
     }
 
     [Fact]
@@ -65,14 +72,34 @@ public class QuestionServiceTests
             Question(2, 20, 8, -5)
         };
 
-        var repo = new Mock<IConsultationQuestionRepository>();
-        repo.Setup(r => r.GetActiveWithOptionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(questions);
-
-        var service = new QuestionService(repo.Object);
+        var service = BuildService(questions, out _);
 
         var summary = await service.GetScoreSummaryAsync();
 
-        Assert.Equal(35, summary.TotalMaxScore);
-        Assert.False(summary.IsBalanced);
+        Assert.Equal(35, summary.GeneralMaxScore);
+        Assert.False(summary.GeneralIsBalanced);
+    }
+
+    [Fact]
+    public async Task GetScoreSummaryAsync_IncludesCountrySpecificBreakdown()
+    {
+        var general = Question(1, 15, -10); // general max 15
+        var syria = new Country { Id = Guid.NewGuid(), Name = "Syria" };
+        var countrySpecific = Question(2, 5, 0);
+        countrySpecific.IsGeneral = false;
+        countrySpecific.Countries.Add(syria);
+
+        var questions = new List<ConsultationQuestion> { general, countrySpecific };
+
+        var service = BuildService(questions, out _);
+
+        var summary = await service.GetScoreSummaryAsync();
+
+        Assert.Equal(15, summary.GeneralMaxScore);
+        var syriaSummary = Assert.Single(summary.PerCountry);
+        Assert.Equal("Syria", syriaSummary.CountryName);
+        Assert.Equal(5, syriaSummary.CountrySpecificMaxScore);
+        Assert.Equal(20, syriaSummary.TotalMaxScore);
+        Assert.False(syriaSummary.IsBalanced);
     }
 }

@@ -37,7 +37,10 @@ export function MyResultDetailPage() {
         <ArrowLeft className="h-4 w-4" /> Back to history
       </Link>
 
-      <PageHeader title={detail.countryName} description={new Date(detail.completedAt).toLocaleString()} />
+      <PageHeader
+        title={`${detail.originCountryName} → ${detail.destinationCountryName}`}
+        description={new Date(detail.completedAt).toLocaleString()}
+      />
 
       <Card className="mb-6 text-center">
         <p className="text-5xl font-bold text-slate-900">{detail.totalScore}</p>

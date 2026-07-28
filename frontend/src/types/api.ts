@@ -50,6 +50,8 @@ export interface AdminQuestionDto {
   text: string;
   displayOrder: number;
   isActive: boolean;
+  isGeneral: boolean;
+  countryIds: string[];
   options: AdminQuestionOptionDto[];
 }
 
@@ -64,12 +66,22 @@ export interface QuestionMaxScoreDto {
   questionId: string;
   text: string;
   maxOptionScore: number;
+  isGeneral: boolean;
+}
+
+export interface CountryScoreSummaryDto {
+  countryId: string;
+  countryName: string;
+  countrySpecificMaxScore: number;
+  totalMaxScore: number;
+  isBalanced: boolean;
 }
 
 export interface QuestionScoreSummaryDto {
-  totalMaxScore: number;
-  isBalanced: boolean;
+  generalMaxScore: number;
+  generalIsBalanced: boolean;
   perQuestion: QuestionMaxScoreDto[];
+  perCountry: CountryScoreSummaryDto[];
 }
 
 export interface ScoreBreakdownItemDto {
@@ -88,7 +100,8 @@ export interface ConsultationResultDto {
 
 export interface ConsultationHistoryItemDto {
   sessionId: string;
-  countryName: string;
+  originCountryName: string;
+  destinationCountryName: string;
   completedAt: string;
   totalScore: number;
   outcome: string;
@@ -96,7 +109,8 @@ export interface ConsultationHistoryItemDto {
 
 export interface ConsultationHistoryDetailDto {
   sessionId: string;
-  countryName: string;
+  originCountryName: string;
+  destinationCountryName: string;
   completedAt: string;
   totalScore: number;
   outcome: string;
@@ -107,10 +121,42 @@ export interface AdminConsultationSummaryDto {
   sessionId: string;
   userEmail: string;
   userFullName: string;
-  countryName: string;
+  originCountryName: string;
+  destinationCountryName: string;
   completedAt: string;
   totalScore: number;
   outcome: string;
+}
+
+export type ConsultationStatsGranularity = 'Month' | 'Day' | 'Last7Days' | 'Year';
+
+export interface ConsultationStatsBucketDto {
+  label: string;
+  savedCount: number;
+  guestCount: number;
+}
+
+export interface ConsultationStatsDto {
+  granularity: ConsultationStatsGranularity;
+  buckets: ConsultationStatsBucketDto[];
+}
+
+export interface CountryTravelCountDto {
+  countryName: string;
+  count: number;
+}
+
+export interface TopCountriesDto {
+  topDestinations: CountryTravelCountDto[];
+  topOrigins: CountryTravelCountDto[];
+}
+
+export interface TestimonialDto {
+  id: string;
+  authorName: string;
+  message: string;
+  displayOrder: number;
+  isActive: boolean;
 }
 
 export interface UserAdminDto {

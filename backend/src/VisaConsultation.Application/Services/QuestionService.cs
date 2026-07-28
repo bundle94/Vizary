@@ -5,11 +5,11 @@ using VisaConsultation.Domain.Entities;
 
 namespace VisaConsultation.Application.Services;
 
-public class QuestionService(IConsultationQuestionRepository repository) : IQuestionService
+public class QuestionService(IConsultationQuestionRepository repository, ICountryRepository countryRepository) : IQuestionService
 {
-    public async Task<List<QuestionDto>> GetActiveQuestionsAsync(CancellationToken ct = default)
+    public async Task<List<QuestionDto>> GetActiveQuestionsForCountryAsync(Guid countryId, CancellationToken ct = default)
     {
-        var questions = await repository.GetActiveWithOptionsAsync(ct);
+        var questions = await repository.GetActiveWithOptionsForCountryAsync(countryId, ct);
         return questions
             .OrderBy(q => q.DisplayOrder)
             .Select(q => new QuestionDto(
@@ -35,7 +35,8 @@ public class QuestionService(IConsultationQuestionRepository repository) : IQues
             Id = Guid.NewGuid(),
             Text = request.Text.Trim(),
             DisplayOrder = request.DisplayOrder,
-            IsActive = request.IsActive
+            IsActive = request.IsActive,
+            IsGeneral = request.IsGeneral
         };
 
         foreach (var option in request.Options)
@@ -50,6 +51,8 @@ public class QuestionService(IConsultationQuestionRepository repository) : IQues
             });
         }
 
+        await ApplyCountriesAsync(question, request, ct);
+
         await repository.AddAsync(question, ct);
         await repository.SaveChangesAsync(ct);
         return ToAdminDto(question);
@@ -63,6 +66,7 @@ public class QuestionService(IConsultationQuestionRepository repository) : IQues
         question.Text = request.Text.Trim();
         question.DisplayOrder = request.DisplayOrder;
         question.IsActive = request.IsActive;
+        question.IsGeneral = request.IsGeneral;
 
         var requestedIds = request.Options.Where(o => o.Id.HasValue).Select(o => o.Id!.Value).ToHashSet();
         var toRemove = question.Options.Where(o => !requestedIds.Contains(o.Id)).ToList();
@@ -95,6 +99,8 @@ public class QuestionService(IConsultationQuestionRepository repository) : IQues
             });
         }
 
+        await ApplyCountriesAsync(question, request, ct);
+
         repository.Update(question);
         await repository.SaveChangesAsync(ct);
         return ToAdminDto(question);
@@ -114,12 +120,54 @@ public class QuestionService(IConsultationQuestionRepository repository) : IQues
         var questions = await repository.GetActiveWithOptionsAsync(ct);
 
         var perQuestion = questions
-            .Select(q => new QuestionMaxScoreDto(q.Id, q.Text, q.Options.Count == 0 ? 0 : q.Options.Max(o => o.ScoreValue)))
+            .Select(q => new QuestionMaxScoreDto(q.Id, q.Text, MaxScore(q), q.IsGeneral))
             .ToList();
 
-        var total = perQuestion.Sum(p => p.MaxOptionScore);
+        var generalMax = questions.Where(q => q.IsGeneral).Sum(MaxScore);
 
-        return new QuestionScoreSummaryDto(total, total == 100, perQuestion);
+        var perCountry = questions
+            .Where(q => !q.IsGeneral)
+            .SelectMany(q => q.Countries.Select(c => (Country: c, Question: q)))
+            .GroupBy(x => x.Country, x => x.Question)
+            .Select(g =>
+            {
+                var countrySpecificMax = g.Sum(MaxScore);
+                var total = generalMax + countrySpecificMax;
+                return new CountryScoreSummaryDto(g.Key.Id, g.Key.Name, countrySpecificMax, total, total == 100);
+            })
+            .OrderBy(c => c.CountryName)
+            .ToList();
+
+        return new QuestionScoreSummaryDto(generalMax, generalMax == 100, perQuestion, perCountry);
+    }
+
+    private static int MaxScore(ConsultationQuestion q) => q.Options.Count == 0 ? 0 : q.Options.Max(o => o.ScoreValue);
+
+    private async Task ApplyCountriesAsync(ConsultationQuestion question, UpsertQuestionRequest request, CancellationToken ct)
+    {
+        question.Countries.Clear();
+
+        if (request.IsGeneral)
+        {
+            return;
+        }
+
+        if (request.CountryIds.Count == 0)
+        {
+            throw new ValidationAppException("Select at least one country for a country-specific question.");
+        }
+
+        var distinctIds = request.CountryIds.Distinct().ToList();
+        var countries = await countryRepository.FindAsync(c => distinctIds.Contains(c.Id), ct);
+        if (countries.Count != distinctIds.Count)
+        {
+            throw new ValidationAppException("One or more selected countries could not be found.");
+        }
+
+        foreach (var country in countries)
+        {
+            question.Countries.Add(country);
+        }
     }
 
     private static AdminQuestionDto ToAdminDto(ConsultationQuestion q) => new(
@@ -127,6 +175,8 @@ public class QuestionService(IConsultationQuestionRepository repository) : IQues
         q.Text,
         q.DisplayOrder,
         q.IsActive,
+        q.IsGeneral,
+        q.Countries.Select(c => c.Id).ToList(),
         q.Options.OrderBy(o => o.DisplayOrder)
             .Select(o => new AdminQuestionOptionDto(o.Id, o.Label, o.ScoreValue, o.DisplayOrder))
             .ToList());

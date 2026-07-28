@@ -16,9 +16,14 @@ public class ConsultationSessionConfiguration : IEntityTypeConfiguration<Consult
             .HasForeignKey(s => s.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(s => s.Country)
+        builder.HasOne(s => s.OriginCountry)
             .WithMany()
-            .HasForeignKey(s => s.CountryId)
+            .HasForeignKey(s => s.OriginCountryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(s => s.DestinationCountry)
+            .WithMany()
+            .HasForeignKey(s => s.DestinationCountryId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(s => s.Answers)
