@@ -4,7 +4,7 @@ namespace VisaConsultation.Application.Interfaces;
 
 public interface IQuestionService
 {
-    Task<List<QuestionDto>> GetActiveQuestionsAsync(CancellationToken ct = default);
+    Task<List<QuestionDto>> GetActiveQuestionsForCountryAsync(Guid countryId, CancellationToken ct = default);
     Task<List<AdminQuestionDto>> GetAllForAdminAsync(CancellationToken ct = default);
     Task<AdminQuestionDto> CreateAsync(UpsertQuestionRequest request, CancellationToken ct = default);
     Task<AdminQuestionDto> UpdateAsync(Guid id, UpsertQuestionRequest request, CancellationToken ct = default);

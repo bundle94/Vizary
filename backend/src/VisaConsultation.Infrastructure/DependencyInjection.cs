@@ -26,6 +26,8 @@ public static class DependencyInjection
         services.AddScoped<IEligibilityThresholdRepository, EligibilityThresholdRepository>();
         services.AddScoped<IMenuItemRepository, MenuItemRepository>();
         services.AddScoped<IConsultationSessionRepository, ConsultationSessionRepository>();
+        services.AddScoped<IConsultationSubmissionLogRepository, ConsultationSubmissionLogRepository>();
+        services.AddScoped<ITestimonialRepository, TestimonialRepository>();
 
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();

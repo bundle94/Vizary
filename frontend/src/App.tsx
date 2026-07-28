@@ -17,6 +17,7 @@ import { AdminQuestionsPage } from './pages/admin/AdminQuestionsPage';
 import { AdminMenuPage } from './pages/admin/AdminMenuPage';
 import { AdminThresholdsPage } from './pages/admin/AdminThresholdsPage';
 import { AdminResultsPage } from './pages/admin/AdminResultsPage';
+import { AdminTestimonialsPage } from './pages/admin/AdminTestimonialsPage';
 
 function App() {
   return (
@@ -60,6 +61,7 @@ function App() {
           <Route path="questions" element={<AdminQuestionsPage />} />
           <Route path="menu" element={<AdminMenuPage />} />
           <Route path="thresholds" element={<AdminThresholdsPage />} />
+          <Route path="testimonials" element={<AdminTestimonialsPage />} />
           <Route path="results" element={<AdminResultsPage />} />
         </Route>
       </Routes>

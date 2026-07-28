@@ -12,45 +12,57 @@ public class ConsultationService(
     IConsultationQuestionRepository questionRepository,
     IEligibilityThresholdRepository thresholdRepository,
     IConsultationSessionRepository sessionRepository,
+    IConsultationSubmissionLogRepository submissionLogRepository,
     IScoringClient scoringClient) : IConsultationService
 {
     private const string FlaggedCountryFactorKey = "FLAGGED_COUNTRY";
 
     public async Task<ConsultationResultDto> SubmitAsync(SubmitConsultationRequest request, Guid? userId, CancellationToken ct = default)
     {
-        var country = await countryRepository.GetByIdAsync(request.CountryId, ct)
-            ?? throw new NotFoundException("Country not found.");
+        var originCountry = await countryRepository.GetByIdAsync(request.OriginCountryId, ct)
+            ?? throw new NotFoundException("Origin country not found.");
+
+        var destinationCountry = await countryRepository.GetByIdAsync(request.DestinationCountryId, ct)
+            ?? throw new NotFoundException("Destination country not found.");
 
         if (request.Answers.Count == 0)
         {
             throw new ValidationAppException("At least one answer is required.");
         }
 
-        var optionIds = request.Answers.Select(a => a.OptionId).ToList();
-        var options = await questionRepository.GetOptionsByIdsAsync(optionIds, ct);
-        var optionsById = options.ToDictionary(o => o.Id);
+        // Which questions apply is driven by the destination (where they're applying to);
+        // country risk scoring below is driven by the origin (where they're from).
+        var validQuestions = await questionRepository.GetActiveWithOptionsForCountryAsync(destinationCountry.Id, ct);
+        var questionsById = validQuestions.ToDictionary(q => q.Id);
+        var optionsById = new Dictionary<Guid, QuestionOption>();
 
         var factors = new List<ScoringFactorInput>();
 
         foreach (var answer in request.Answers)
         {
-            if (!optionsById.TryGetValue(answer.OptionId, out var option) || option.QuestionId != answer.QuestionId)
+            if (!questionsById.TryGetValue(answer.QuestionId, out var question))
+            {
+                throw new ValidationAppException("One or more answers reference a question that does not apply to the selected destination country.");
+            }
+
+            var option = question.Options.FirstOrDefault(o => o.Id == answer.OptionId);
+            if (option is null)
             {
                 throw new ValidationAppException("One or more answers reference an invalid question/option pair.");
             }
 
-            var label = option.Question is not null ? $"{option.Question.Text}: {option.Label}" : option.Label;
-            factors.Add(new ScoringFactorInput(answer.QuestionId.ToString(), label, option.ScoreValue));
+            optionsById[answer.OptionId] = option;
+            factors.Add(new ScoringFactorInput(answer.QuestionId.ToString(), $"{question.Text}: {option.Label}", option.ScoreValue));
         }
 
-        if (country.RiskCategory != CountryRiskCategory.None)
+        if (originCountry.RiskCategory != CountryRiskCategory.None)
         {
             var flaggedFactor = await scoringFactorRepository.GetByKeyAsync(FlaggedCountryFactorKey, ct);
             if (flaggedFactor is { IsActive: true })
             {
                 factors.Add(new ScoringFactorInput(
                     FlaggedCountryFactorKey,
-                    $"Country risk ({country.Name} — {country.RiskCategory})",
+                    $"Country risk ({originCountry.Name} — {originCountry.RiskCategory})",
                     flaggedFactor.PointsImpact));
             }
         }
@@ -63,8 +75,19 @@ public class ConsultationService(
 
         var predictResponse = await scoringClient.PredictAsync(new PredictRequest(100, factors, thresholdInputs), ct);
 
+        var completedAt = DateTime.UtcNow;
         Guid? sessionId = null;
         var persisted = false;
+
+        await submissionLogRepository.AddAsync(
+            new ConsultationSubmissionLog
+            {
+                Id = Guid.NewGuid(),
+                CompletedAt = completedAt,
+                IsGuest = !userId.HasValue,
+                OriginCountryId = originCountry.Id,
+                DestinationCountryId = destinationCountry.Id
+            }, ct);
 
         if (userId.HasValue)
         {
@@ -72,9 +95,10 @@ public class ConsultationService(
             {
                 Id = Guid.NewGuid(),
                 UserId = userId.Value,
-                CountryId = country.Id,
-                StartedAt = DateTime.UtcNow,
-                CompletedAt = DateTime.UtcNow,
+                OriginCountryId = originCountry.Id,
+                DestinationCountryId = destinationCountry.Id,
+                StartedAt = completedAt,
+                CompletedAt = completedAt,
                 TotalScore = predictResponse.NormalizedScore,
                 Outcome = Enum.Parse<EligibilityOutcome>(predictResponse.Outcome)
             };
@@ -93,10 +117,13 @@ public class ConsultationService(
             }
 
             await sessionRepository.AddAsync(session, ct);
-            await sessionRepository.SaveChangesAsync(ct);
             sessionId = session.Id;
             persisted = true;
         }
+
+        // Single SaveChanges: the log entry (always) and the session (members only) share
+        // the same DbContext, so one flush persists whichever of the two were added above.
+        await submissionLogRepository.SaveChangesAsync(ct);
 
         return new ConsultationResultDto(
             sessionId,
@@ -114,7 +141,8 @@ public class ConsultationService(
             .OrderByDescending(s => s.CompletedAt)
             .Select(s => new ConsultationHistoryItemDto(
                 s.Id,
-                s.Country?.Name ?? "Unknown",
+                s.OriginCountry?.Name ?? "Unknown",
+                s.DestinationCountry?.Name ?? "Unknown",
                 s.CompletedAt,
                 s.TotalScore,
                 s.Outcome.ToString()))
@@ -143,11 +171,112 @@ public class ConsultationService(
                 s.Id,
                 s.User?.Email ?? "Unknown",
                 s.User?.FullName ?? "Unknown",
-                s.Country?.Name ?? "Unknown",
+                s.OriginCountry?.Name ?? "Unknown",
+                s.DestinationCountry?.Name ?? "Unknown",
                 s.CompletedAt,
                 s.TotalScore,
                 s.Outcome.ToString()))
             .ToList();
+    }
+
+    public Task<ConsultationStatsDto> GetStatsAsync(ConsultationStatsGranularity granularity, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        return granularity switch
+        {
+            ConsultationStatsGranularity.Day => BuildDailyStatsAsync(now.Year, now.Month, ct),
+            ConsultationStatsGranularity.Last7Days => BuildLast7DaysStatsAsync(now.Date, ct),
+            ConsultationStatsGranularity.Year => BuildYearlyStatsAsync(now.Year, ct),
+            _ => BuildMonthlyStatsAsync(now.Year, ct),
+        };
+    }
+
+    private async Task<ConsultationStatsDto> BuildMonthlyStatsAsync(int year, CancellationToken ct)
+    {
+        var logs = await submissionLogRepository.FindAsync(l => l.CompletedAt.Year == year, ct);
+
+        var buckets = Enumerable.Range(1, 12)
+            .Select(month => new ConsultationStatsBucketDto(
+                new DateTime(year, month, 1).ToString("MMM"),
+                logs.Count(l => l.CompletedAt.Month == month && !l.IsGuest),
+                logs.Count(l => l.CompletedAt.Month == month && l.IsGuest)))
+            .ToList();
+
+        return new ConsultationStatsDto(ConsultationStatsGranularity.Month.ToString(), buckets);
+    }
+
+    private async Task<ConsultationStatsDto> BuildDailyStatsAsync(int year, int month, CancellationToken ct)
+    {
+        var logs = await submissionLogRepository.FindAsync(l => l.CompletedAt.Year == year && l.CompletedAt.Month == month, ct);
+        var daysInMonth = DateTime.DaysInMonth(year, month);
+
+        var buckets = Enumerable.Range(1, daysInMonth)
+            .Select(day => new ConsultationStatsBucketDto(
+                day.ToString(),
+                logs.Count(l => l.CompletedAt.Day == day && !l.IsGuest),
+                logs.Count(l => l.CompletedAt.Day == day && l.IsGuest)))
+            .ToList();
+
+        return new ConsultationStatsDto(ConsultationStatsGranularity.Day.ToString(), buckets);
+    }
+
+    private async Task<ConsultationStatsDto> BuildLast7DaysStatsAsync(DateTime today, CancellationToken ct)
+    {
+        var start = today.AddDays(-6);
+        var logs = await submissionLogRepository.FindAsync(l => l.CompletedAt.Date >= start && l.CompletedAt.Date <= today, ct);
+
+        var buckets = Enumerable.Range(0, 7)
+            .Select(offset =>
+            {
+                var date = start.AddDays(offset);
+                return new ConsultationStatsBucketDto(
+                    date.ToString("MMM d"),
+                    logs.Count(l => l.CompletedAt.Date == date && !l.IsGuest),
+                    logs.Count(l => l.CompletedAt.Date == date && l.IsGuest));
+            })
+            .ToList();
+
+        return new ConsultationStatsDto(ConsultationStatsGranularity.Last7Days.ToString(), buckets);
+    }
+
+    private async Task<ConsultationStatsDto> BuildYearlyStatsAsync(int currentYear, CancellationToken ct)
+    {
+        var startYear = currentYear - 2;
+        var logs = await submissionLogRepository.FindAsync(l => l.CompletedAt.Year >= startYear && l.CompletedAt.Year <= currentYear, ct);
+
+        var buckets = Enumerable.Range(startYear, 3)
+            .Select(year => new ConsultationStatsBucketDto(
+                year.ToString(),
+                logs.Count(l => l.CompletedAt.Year == year && !l.IsGuest),
+                logs.Count(l => l.CompletedAt.Year == year && l.IsGuest)))
+            .ToList();
+
+        return new ConsultationStatsDto(ConsultationStatsGranularity.Year.ToString(), buckets);
+    }
+
+    public async Task<TopCountriesDto> GetTopCountriesAsync(int take = 5, CancellationToken ct = default)
+    {
+        var logs = await submissionLogRepository.GetAllWithCountriesAsync(ct);
+
+        var topDestinations = logs
+            .Where(l => l.DestinationCountry is not null)
+            .GroupBy(l => l.DestinationCountry!.Name)
+            .Select(g => new CountryTravelCountDto(g.Key, g.Count()))
+            .OrderByDescending(c => c.Count)
+            .ThenBy(c => c.CountryName)
+            .Take(take)
+            .ToList();
+
+        var topOrigins = logs
+            .Where(l => l.OriginCountry is not null)
+            .GroupBy(l => l.OriginCountry!.Name)
+            .Select(g => new CountryTravelCountDto(g.Key, g.Count()))
+            .OrderByDescending(c => c.Count)
+            .ThenBy(c => c.CountryName)
+            .Take(take)
+            .ToList();
+
+        return new TopCountriesDto(topDestinations, topOrigins);
     }
 
     private static ConsultationHistoryDetailDto BuildDetail(ConsultationSession session)
@@ -166,7 +295,8 @@ public class ConsultationService(
 
         return new ConsultationHistoryDetailDto(
             session.Id,
-            session.Country?.Name ?? "Unknown",
+            session.OriginCountry?.Name ?? "Unknown",
+            session.DestinationCountry?.Name ?? "Unknown",
             session.CompletedAt,
             session.TotalScore,
             session.Outcome.ToString(),

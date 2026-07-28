@@ -9,4 +9,9 @@ public interface IConsultationService
     Task<List<ConsultationHistoryItemDto>> GetMyHistoryAsync(Guid userId, CancellationToken ct = default);
     Task<ConsultationHistoryDetailDto> GetMyResultAsync(Guid userId, Guid sessionId, CancellationToken ct = default);
     Task<List<AdminConsultationSummaryDto>> GetAllForAdminAsync(CancellationToken ct = default);
+
+    Task<ConsultationStatsDto> GetStatsAsync(ConsultationStatsGranularity granularity, CancellationToken ct = default);
+
+    /// <summary>Most popular origin/destination countries across both saved and guest submissions.</summary>
+    Task<TopCountriesDto> GetTopCountriesAsync(int take = 5, CancellationToken ct = default);
 }

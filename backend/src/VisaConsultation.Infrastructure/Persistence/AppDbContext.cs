@@ -18,6 +18,8 @@ public class AppDbContext : DbContext
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
     public DbSet<ConsultationSession> ConsultationSessions => Set<ConsultationSession>();
     public DbSet<ConsultationAnswer> ConsultationAnswers => Set<ConsultationAnswer>();
+    public DbSet<ConsultationSubmissionLog> ConsultationSubmissionLogs => Set<ConsultationSubmissionLog>();
+    public DbSet<Testimonial> Testimonials => Set<Testimonial>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -20,9 +20,9 @@ public interface IScoringFactorRepository : IRepository<ScoringFactor>
 public interface IConsultationQuestionRepository : IRepository<ConsultationQuestion>
 {
     Task<List<ConsultationQuestion>> GetActiveWithOptionsAsync(CancellationToken ct = default);
+    Task<List<ConsultationQuestion>> GetActiveWithOptionsForCountryAsync(Guid countryId, CancellationToken ct = default);
     Task<List<ConsultationQuestion>> GetAllWithOptionsAsync(CancellationToken ct = default);
     Task<ConsultationQuestion?> GetByIdWithOptionsAsync(Guid id, CancellationToken ct = default);
-    Task<List<QuestionOption>> GetOptionsByIdsAsync(IEnumerable<Guid> optionIds, CancellationToken ct = default);
 }
 
 public interface IEligibilityThresholdRepository : IRepository<EligibilityThreshold>
@@ -38,4 +38,13 @@ public interface IConsultationSessionRepository : IRepository<ConsultationSessio
     Task<List<ConsultationSession>> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
     Task<ConsultationSession?> GetByIdWithDetailsAsync(Guid id, CancellationToken ct = default);
     Task<List<ConsultationSession>> GetAllWithDetailsAsync(CancellationToken ct = default);
+}
+
+public interface IConsultationSubmissionLogRepository : IRepository<ConsultationSubmissionLog>
+{
+    Task<List<ConsultationSubmissionLog>> GetAllWithCountriesAsync(CancellationToken ct = default);
+}
+
+public interface ITestimonialRepository : IRepository<Testimonial>
+{
 }

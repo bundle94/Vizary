@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.AddScoped<IMenuService, MenuService>();
         services.AddScoped<IQuestionService, QuestionService>();
         services.AddScoped<IConsultationService, ConsultationService>();
+        services.AddScoped<ITestimonialService, TestimonialService>();
 
         return services;
     }

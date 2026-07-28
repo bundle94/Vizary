@@ -9,7 +9,11 @@
       "Bash(mkdir -p backend/src backend/tests scoring-service/app frontend database)",
       "Bash(dotnet new *)",
       "Bash(dotnet build *)",
-      "Bash(dotnet tool *)"
+      "Bash(dotnet tool *)",
+      "Bash(npx tsc *)",
+      "Bash(npm run *)",
+      "Bash(curl -s -X POST http://localhost:5000/api/auth/login -H \"Content-Type: application/json\" -d '{\"email\":\"admin@visaconsult.local\",\"password\":\"Admin@12345\"}')",
+      "Bash(dotnet test *)"
     ]
   }
 }

@@ -12,4 +12,13 @@ public class AdminResultsController(IConsultationService consultationService) : 
     [HttpGet]
     public async Task<ActionResult<List<AdminConsultationSummaryDto>>> GetAll(CancellationToken ct) =>
         Ok(await consultationService.GetAllForAdminAsync(ct));
+
+    [HttpGet("stats")]
+    public async Task<ActionResult<ConsultationStatsDto>> GetStats(
+        [FromQuery] ConsultationStatsGranularity granularity = ConsultationStatsGranularity.Month, CancellationToken ct = default) =>
+        Ok(await consultationService.GetStatsAsync(granularity, ct));
+
+    [HttpGet("top-countries")]
+    public async Task<ActionResult<TopCountriesDto>> GetTopCountries(CancellationToken ct) =>
+        Ok(await consultationService.GetTopCountriesAsync(ct: ct));
 }

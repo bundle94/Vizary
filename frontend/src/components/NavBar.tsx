@@ -29,7 +29,7 @@ export function NavBar() {
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link to="/" className="flex items-center gap-2 text-lg font-semibold text-brand-700">
           <Plane className="h-6 w-6 text-brand-600" />
-          VisaConsult
+          VizaryGlobal
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">

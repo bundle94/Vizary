@@ -17,6 +17,7 @@ public static class DbSeeder
         await SeedThresholdsAsync(context);
         await SeedQuestionsAsync(context);
         await SeedMenuAsync(context);
+        await SeedTestimonialsAsync(context);
         await context.SaveChangesAsync();
     }
 
@@ -160,5 +161,30 @@ public static class DbSeeder
             new MenuItem { Id = Guid.NewGuid(), Label = "Login", Path = "/login", Icon = "LogIn", DisplayOrder = 5, IsActive = true, VisibleToRoles = MenuVisibility.Guest },
             new MenuItem { Id = Guid.NewGuid(), Label = "Register", Path = "/register", Icon = "UserPlus", DisplayOrder = 6, IsActive = true, VisibleToRoles = MenuVisibility.Guest }
         );
+    }
+
+    private static async Task SeedTestimonialsAsync(AppDbContext context)
+    {
+        if (await context.Testimonials.AnyAsync()) return;
+
+        var testimonials = new (string Author, string Message)[]
+        {
+            ("Amaka O.", "The consultation took five minutes and told me exactly where I stood before I paid a lawyer a cent. My score matched what an immigration consultant later confirmed."),
+            ("David K.", "I liked that it showed me exactly which answers were hurting my score. I fixed my documentation gaps before applying and got approved."),
+            ("Priya S.", "Straightforward and honest — it didn't sugarcoat my chances, which saved me months of wasted preparation for the wrong country."),
+            ("Miguel R.", "Being able to save my results and compare a few different destination countries side by side made the whole planning process so much less stressful."),
+            ("Fatima A.", "As a first-time applicant I had no idea what mattered. The breakdown chart made it obvious what to work on first.")
+        };
+
+        var order = 1;
+        context.Testimonials.AddRange(testimonials.Select(t => new Testimonial
+        {
+            Id = Guid.NewGuid(),
+            AuthorName = t.Author,
+            Message = t.Message,
+            DisplayOrder = order++,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        }));
     }
 }

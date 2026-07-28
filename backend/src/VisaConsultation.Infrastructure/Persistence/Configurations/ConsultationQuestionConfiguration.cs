@@ -10,10 +10,14 @@ public class ConsultationQuestionConfiguration : IEntityTypeConfiguration<Consul
     {
         builder.HasKey(q => q.Id);
         builder.Property(q => q.Text).IsRequired().HasMaxLength(500);
+        builder.Property(q => q.IsGeneral).HasDefaultValue(true);
         builder.HasMany(q => q.Options)
             .WithOne(o => o.Question)
             .HasForeignKey(o => o.QuestionId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(q => q.Countries)
+            .WithMany()
+            .UsingEntity(j => j.ToTable("QuestionCountries"));
     }
 }
 

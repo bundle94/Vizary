@@ -42,7 +42,9 @@ export function MyResultsPage() {
           <Link key={item.sessionId} to={`/my-results/${item.sessionId}`}>
             <Card className="flex items-center justify-between hover:border-brand-300">
               <div>
-                <p className="font-medium text-slate-800">{item.countryName}</p>
+                <p className="font-medium text-slate-800">
+                  {item.originCountryName} <span className="text-slate-400">→</span> {item.destinationCountryName}
+                </p>
                 <p className="text-xs text-slate-400">{new Date(item.completedAt).toLocaleString()}</p>
               </div>
               <div className="flex items-center gap-4">

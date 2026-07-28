@@ -16,6 +16,7 @@ public class ConsultationServiceTests
     private readonly Mock<IConsultationQuestionRepository> _questionRepository = new();
     private readonly Mock<IEligibilityThresholdRepository> _thresholdRepository = new();
     private readonly Mock<IConsultationSessionRepository> _sessionRepository = new();
+    private readonly Mock<IConsultationSubmissionLogRepository> _submissionLogRepository = new();
     private readonly Mock<IScoringClient> _scoringClient = new();
 
     private ConsultationService BuildService() => new(
@@ -24,16 +25,21 @@ public class ConsultationServiceTests
         _questionRepository.Object,
         _thresholdRepository.Object,
         _sessionRepository.Object,
+        _submissionLogRepository.Object,
         _scoringClient.Object);
+
+    private void SetupCountry(Country country) =>
+        _countryRepository.Setup(r => r.GetByIdAsync(country.Id, It.IsAny<CancellationToken>())).ReturnsAsync(country);
 
     private (ConsultationQuestion question, QuestionOption option) SetupSingleAnswerOption(int score)
     {
-        var question = new ConsultationQuestion { Id = Guid.NewGuid(), Text = "Are you employed?", IsActive = true };
+        var question = new ConsultationQuestion { Id = Guid.NewGuid(), Text = "Are you employed?", IsActive = true, IsGeneral = true };
         var option = new QuestionOption { Id = Guid.NewGuid(), QuestionId = question.Id, Question = question, Label = "No", ScoreValue = score };
+        question.Options.Add(option);
 
         _questionRepository
-            .Setup(r => r.GetOptionsByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([option]);
+            .Setup(r => r.GetActiveWithOptionsForCountryAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([question]);
 
         _thresholdRepository.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
@@ -44,7 +50,7 @@ public class ConsultationServiceTests
     public async Task SubmitAsync_Guest_DoesNotPersistSession()
     {
         var country = new Country { Id = Guid.NewGuid(), Name = "United States", RiskCategory = CountryRiskCategory.None };
-        _countryRepository.Setup(r => r.GetByIdAsync(country.Id, It.IsAny<CancellationToken>())).ReturnsAsync(country);
+        SetupCountry(country);
 
         var (question, option) = SetupSingleAnswerOption(-10);
 
@@ -53,20 +59,27 @@ public class ConsultationServiceTests
             .ReturnsAsync(new PredictResponse(-10, 0, "NotEligible", "Not Currently Eligible", []));
 
         var service = BuildService();
-        var request = new SubmitConsultationRequest(country.Id, [new ConsultationAnswerRequest(question.Id, option.Id)]);
+        var request = new SubmitConsultationRequest(country.Id, country.Id, [new ConsultationAnswerRequest(question.Id, option.Id)]);
 
         var result = await service.SubmitAsync(request, userId: null);
 
         Assert.False(result.Persisted);
         Assert.Null(result.SessionId);
         _sessionRepository.Verify(r => r.AddAsync(It.IsAny<ConsultationSession>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        // Guest submissions still get an anonymous completion log entry, for admin analytics.
+        _submissionLogRepository.Verify(r => r.AddAsync(
+            It.Is<ConsultationSubmissionLog>(l => l.IsGuest),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task SubmitAsync_Member_PersistsSessionWithAnswers()
+    public async Task SubmitAsync_Member_PersistsSessionWithAnswers_RiskComesFromOriginNotDestination()
     {
-        var country = new Country { Id = Guid.NewGuid(), Name = "Syria", RiskCategory = CountryRiskCategory.War };
-        _countryRepository.Setup(r => r.GetByIdAsync(country.Id, It.IsAny<CancellationToken>())).ReturnsAsync(country);
+        var origin = new Country { Id = Guid.NewGuid(), Name = "Syria", RiskCategory = CountryRiskCategory.War };
+        var destination = new Country { Id = Guid.NewGuid(), Name = "Canada", RiskCategory = CountryRiskCategory.None };
+        SetupCountry(origin);
+        SetupCountry(destination);
 
         var flaggedFactor = new ScoringFactor { Id = Guid.NewGuid(), Key = "FLAGGED_COUNTRY", PointsImpact = -10, IsActive = true };
         _scoringFactorRepository.Setup(r => r.GetByKeyAsync("FLAGGED_COUNTRY", It.IsAny<CancellationToken>())).ReturnsAsync(flaggedFactor);
@@ -81,34 +94,44 @@ public class ConsultationServiceTests
 
         var service = BuildService();
         var userId = Guid.NewGuid();
-        var request = new SubmitConsultationRequest(country.Id, [new ConsultationAnswerRequest(question.Id, option.Id)]);
+        var request = new SubmitConsultationRequest(origin.Id, destination.Id, [new ConsultationAnswerRequest(question.Id, option.Id)]);
 
         var result = await service.SubmitAsync(request, userId);
 
         Assert.True(result.Persisted);
         Assert.NotNull(result.SessionId);
 
-        // Country risk factor (-10) must be included alongside the answer factor (+15).
+        // Country risk factor (-10) comes from the origin (Syria, War), not the destination (Canada, None).
         Assert.NotNull(capturedRequest);
         Assert.Contains(capturedRequest!.Factors, f => f.Key == "FLAGGED_COUNTRY" && f.Points == -10);
 
+        // Which questions apply is resolved against the destination, not the origin.
+        _questionRepository.Verify(r => r.GetActiveWithOptionsForCountryAsync(destination.Id, It.IsAny<CancellationToken>()), Times.Once);
+
         _sessionRepository.Verify(r => r.AddAsync(
-            It.Is<ConsultationSession>(s => s.UserId == userId && s.Answers.Count == 1),
+            It.Is<ConsultationSession>(s =>
+                s.UserId == userId &&
+                s.OriginCountryId == origin.Id &&
+                s.DestinationCountryId == destination.Id &&
+                s.Answers.Count == 1),
             It.IsAny<CancellationToken>()), Times.Once);
-        _sessionRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _submissionLogRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _submissionLogRepository.Verify(r => r.AddAsync(
+            It.Is<ConsultationSubmissionLog>(l => !l.IsGuest),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task SubmitAsync_MismatchedQuestionOptionPair_ThrowsValidationException()
     {
         var country = new Country { Id = Guid.NewGuid(), Name = "United States", RiskCategory = CountryRiskCategory.None };
-        _countryRepository.Setup(r => r.GetByIdAsync(country.Id, It.IsAny<CancellationToken>())).ReturnsAsync(country);
+        SetupCountry(country);
 
         var (_, option) = SetupSingleAnswerOption(10);
         var wrongQuestionId = Guid.NewGuid();
 
         var service = BuildService();
-        var request = new SubmitConsultationRequest(country.Id, [new ConsultationAnswerRequest(wrongQuestionId, option.Id)]);
+        var request = new SubmitConsultationRequest(country.Id, country.Id, [new ConsultationAnswerRequest(wrongQuestionId, option.Id)]);
 
         await Assert.ThrowsAsync<ValidationAppException>(() => service.SubmitAsync(request, userId: null));
     }

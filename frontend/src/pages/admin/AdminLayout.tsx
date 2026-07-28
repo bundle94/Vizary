@@ -1,5 +1,15 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { BarChart3, Flag, Globe2, LayoutDashboard, ListChecks, Menu as MenuIcon, SlidersHorizontal, Users } from 'lucide-react';
+import {
+  BarChart3,
+  Flag,
+  Globe2,
+  LayoutDashboard,
+  ListChecks,
+  Menu as MenuIcon,
+  MessageSquareQuote,
+  SlidersHorizontal,
+  Users,
+} from 'lucide-react';
 
 const links = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -9,6 +19,7 @@ const links = [
   { to: '/admin/questions', label: 'Questions', icon: ListChecks },
   { to: '/admin/menu', label: 'Menu', icon: MenuIcon },
   { to: '/admin/thresholds', label: 'Thresholds', icon: SlidersHorizontal },
+  { to: '/admin/testimonials', label: 'Testimonials', icon: MessageSquareQuote },
   { to: '/admin/results', label: 'Results', icon: BarChart3 },
 ];
 

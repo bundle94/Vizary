@@ -11,8 +11,15 @@ public class ConsultationSession
     public Guid Id { get; set; }
     public Guid UserId { get; set; }
     public User? User { get; set; }
-    public Guid CountryId { get; set; }
-    public Country? Country { get; set; }
+
+    /// <summary>Applicant's country of origin — drives the country-risk scoring factor.</summary>
+    public Guid OriginCountryId { get; set; }
+    public Country? OriginCountry { get; set; }
+
+    /// <summary>Country the applicant is applying to — drives which country-specific questions apply.</summary>
+    public Guid DestinationCountryId { get; set; }
+    public Country? DestinationCountry { get; set; }
+
     public DateTime StartedAt { get; set; } = DateTime.UtcNow;
     public DateTime CompletedAt { get; set; }
     public int TotalScore { get; set; }
