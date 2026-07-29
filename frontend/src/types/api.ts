@@ -184,6 +184,22 @@ export interface ThresholdDto {
   label: string;
 }
 
+export interface RuleDto {
+  id: string;
+  toCountryId: string;
+  fromCountryIds: string[];
+  message: string;
+}
+
+export interface AdminRuleDto {
+  id: string;
+  key: string;
+  toCountryId: string;
+  fromCountryIds: string[];
+  message: string;
+  isActive: boolean;
+}
+
 export interface ApiErrorResponse {
   error: string;
 }

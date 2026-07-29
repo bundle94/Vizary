@@ -20,6 +20,7 @@ public class AppDbContext : DbContext
     public DbSet<ConsultationAnswer> ConsultationAnswers => Set<ConsultationAnswer>();
     public DbSet<ConsultationSubmissionLog> ConsultationSubmissionLogs => Set<ConsultationSubmissionLog>();
     public DbSet<Testimonial> Testimonials => Set<Testimonial>();
+    public DbSet<Rule> Rules => Set<Rule>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

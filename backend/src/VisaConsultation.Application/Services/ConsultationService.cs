@@ -13,9 +13,13 @@ public class ConsultationService(
     IEligibilityThresholdRepository thresholdRepository,
     IConsultationSessionRepository sessionRepository,
     IConsultationSubmissionLogRepository submissionLogRepository,
+    IRuleRepository ruleRepository,
     IScoringClient scoringClient) : IConsultationService
 {
-    private const string FlaggedCountryFactorKey = "FLAGGED_COUNTRY";
+    private const string FromCountryPlaceholder = "{from_selected_country_name}";
+    private const string WarFactorKey = "FLAGGED_COUNTRY_WAR";
+    private const string EconomicallyUnstableFactorKey = "FLAGGED_COUNTRY_ECONOMICALLY_UNSTABLE";
+    private const string SanctionedFactorKey = "FLAGGED_COUNTRY_SANCTIONED";
 
     public async Task<ConsultationResultDto> SubmitAsync(SubmitConsultationRequest request, Guid? userId, CancellationToken ct = default)
     {
@@ -24,6 +28,15 @@ public class ConsultationService(
 
         var destinationCountry = await countryRepository.GetByIdAsync(request.DestinationCountryId, ct)
             ?? throw new NotFoundException("Destination country not found.");
+
+        // Outright bans take precedence over everything else — the frontend already checks this
+        // before ever reaching here, but that's a UX shortcut, not the source of truth.
+        var matchedRule = await ruleRepository.FindMatchingActiveRuleAsync(originCountry.Id, destinationCountry.Id, ct);
+        if (matchedRule is not null)
+        {
+            var resolvedMessage = matchedRule.Message.Replace(FromCountryPlaceholder, originCountry.Name);
+            throw new ValidationAppException(resolvedMessage);
+        }
 
         if (request.Answers.Count == 0)
         {
@@ -55,13 +68,14 @@ public class ConsultationService(
             factors.Add(new ScoringFactorInput(answer.QuestionId.ToString(), $"{question.Text}: {option.Label}", option.ScoreValue));
         }
 
-        if (originCountry.RiskCategory != CountryRiskCategory.None)
+        var riskFactorKey = GetRiskFactorKey(originCountry.RiskCategory);
+        if (riskFactorKey is not null)
         {
-            var flaggedFactor = await scoringFactorRepository.GetByKeyAsync(FlaggedCountryFactorKey, ct);
+            var flaggedFactor = await scoringFactorRepository.GetByKeyAsync(riskFactorKey, ct);
             if (flaggedFactor is { IsActive: true })
             {
                 factors.Add(new ScoringFactorInput(
-                    FlaggedCountryFactorKey,
+                    riskFactorKey,
                     $"Country risk ({originCountry.Name} — {originCountry.RiskCategory})",
                     flaggedFactor.PointsImpact));
             }
@@ -278,6 +292,14 @@ public class ConsultationService(
 
         return new TopCountriesDto(topDestinations, topOrigins);
     }
+
+    private static string? GetRiskFactorKey(CountryRiskCategory category) => category switch
+    {
+        CountryRiskCategory.War => WarFactorKey,
+        CountryRiskCategory.EconomicallyUnstable => EconomicallyUnstableFactorKey,
+        CountryRiskCategory.Sanctioned => SanctionedFactorKey,
+        _ => null
+    };
 
     private static ConsultationHistoryDetailDto BuildDetail(ConsultationSession session)
     {
