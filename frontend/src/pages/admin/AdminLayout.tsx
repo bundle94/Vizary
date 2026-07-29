@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import {
   BarChart3,
   Flag,
+  Gavel,
   Globe2,
   LayoutDashboard,
   ListChecks,
@@ -17,6 +18,7 @@ const links = [
   { to: '/admin/scoring-factors', label: 'Scoring Factors', icon: Flag },
   { to: '/admin/countries', label: 'Countries', icon: Globe2 },
   { to: '/admin/questions', label: 'Questions', icon: ListChecks },
+  { to: '/admin/rules', label: 'Rules', icon: Gavel },
   { to: '/admin/menu', label: 'Menu', icon: MenuIcon },
   { to: '/admin/thresholds', label: 'Thresholds', icon: SlidersHorizontal },
   { to: '/admin/testimonials', label: 'Testimonials', icon: MessageSquareQuote },

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Users as UsersIcon, BarChart3, MapPin, Plane } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Users as UsersIcon, BarChart3 } from 'lucide-react';
 import { apiClient } from '../../lib/apiClient';
 import type {
   AdminConsultationSummaryDto,

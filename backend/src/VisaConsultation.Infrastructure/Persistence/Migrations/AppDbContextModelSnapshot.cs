@@ -37,6 +37,21 @@ namespace VisaConsultation.Infrastructure.Persistence.Migrations
                     b.ToTable("QuestionCountries", (string)null);
                 });
 
+            modelBuilder.Entity("CountryRule", b =>
+                {
+                    b.Property<Guid>("FromCountriesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RuleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("FromCountriesId", "RuleId");
+
+                    b.HasIndex("RuleId");
+
+                    b.ToTable("RuleFromCountries", (string)null);
+                });
+
             modelBuilder.Entity("VisaConsultation.Domain.Entities.ConsultationAnswer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -280,6 +295,35 @@ namespace VisaConsultation.Infrastructure.Persistence.Migrations
                     b.ToTable("QuestionOptions");
                 });
 
+            modelBuilder.Entity("VisaConsultation.Domain.Entities.Rule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("ToCountryId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ToCountryId");
+
+                    b.ToTable("Rules");
+                });
+
             modelBuilder.Entity("VisaConsultation.Domain.Entities.ScoringFactor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -394,6 +438,21 @@ namespace VisaConsultation.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CountryRule", b =>
+                {
+                    b.HasOne("VisaConsultation.Domain.Entities.Country", null)
+                        .WithMany()
+                        .HasForeignKey("FromCountriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VisaConsultation.Domain.Entities.Rule", null)
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("VisaConsultation.Domain.Entities.ConsultationAnswer", b =>
                 {
                     b.HasOne("VisaConsultation.Domain.Entities.QuestionOption", "Option")
@@ -474,6 +533,17 @@ namespace VisaConsultation.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("VisaConsultation.Domain.Entities.Rule", b =>
+                {
+                    b.HasOne("VisaConsultation.Domain.Entities.Country", "ToCountry")
+                        .WithMany()
+                        .HasForeignKey("ToCountryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ToCountry");
                 });
 
             modelBuilder.Entity("VisaConsultation.Domain.Entities.ConsultationQuestion", b =>

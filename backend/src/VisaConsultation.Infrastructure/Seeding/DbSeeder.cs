@@ -75,14 +75,30 @@ public static class DbSeeder
 
     private static async Task SeedScoringFactorsAsync(AppDbContext context)
     {
-        if (await context.ScoringFactors.AnyAsync()) return;
+        // Per-key upsert (not a single "any row exists" bail-out) so this also backfills
+        // the split-out factors for databases seeded before they existed.
+        await UpsertScoringFactorAsync(context, "FLAGGED_COUNTRY_WAR", "Applicant's country of origin is affected by war or armed conflict", -10);
+        await UpsertScoringFactorAsync(context, "FLAGGED_COUNTRY_ECONOMICALLY_UNSTABLE", "Applicant's country of origin is economically unstable", -5);
+        await UpsertScoringFactorAsync(context, "FLAGGED_COUNTRY_SANCTIONED", "Applicant's country of origin is under sanctions", -15);
+
+        // Retire the old combined factor this replaces.
+        var legacy = await context.ScoringFactors.FirstOrDefaultAsync(f => f.Key == "FLAGGED_COUNTRY");
+        if (legacy is not null)
+        {
+            context.ScoringFactors.Remove(legacy);
+        }
+    }
+
+    private static async Task UpsertScoringFactorAsync(AppDbContext context, string key, string description, int pointsImpact)
+    {
+        if (await context.ScoringFactors.AnyAsync(f => f.Key == key)) return;
 
         context.ScoringFactors.Add(new ScoringFactor
         {
             Id = Guid.NewGuid(),
-            Key = "FLAGGED_COUNTRY",
-            Description = "Applicant's country of origin is war-affected, economically unstable, or sanctioned",
-            PointsImpact = -10,
+            Key = key,
+            Description = description,
+            PointsImpact = pointsImpact,
             IsActive = true
         });
     }

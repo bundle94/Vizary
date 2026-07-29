@@ -2,12 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, Loader2 } from 'lucide-react';
 import { apiClient, extractErrorMessage } from '../lib/apiClient';
-import type { ConsultationResultDto, CountryDto, QuestionDto } from '../types/api';
+import type { ConsultationResultDto, CountryDto, QuestionDto, RuleDto } from '../types/api';
 import { Button, Card, ErrorAlert, PageHeader } from '../components/ui';
+
+const FROM_COUNTRY_PLACEHOLDER = '{from_selected_country_name}';
 
 export function ConsultationPage() {
   const navigate = useNavigate();
   const [countries, setCountries] = useState<CountryDto[]>([]);
+  const [rules, setRules] = useState<RuleDto[]>([]);
   const [questions, setQuestions] = useState<QuestionDto[]>([]);
   const [originCountryId, setOriginCountryId] = useState('');
   const [destinationCountryId, setDestinationCountryId] = useState('');
@@ -17,6 +20,7 @@ export function ConsultationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectOriginNotice, setSelectOriginNotice] = useState(false);
+  const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
 
   useEffect(() => {
     apiClient
@@ -24,6 +28,14 @@ export function ConsultationPage() {
       .then((res) => setCountries(res.data.sort((a, b) => a.name.localeCompare(b.name))))
       .catch(() => setError('Could not load the country list. Please try again later.'))
       .finally(() => setLoadingCountries(false));
+
+    apiClient
+      .get<RuleDto[]>('/api/rules')
+      .then((res) => setRules(res.data))
+      .catch(() => {
+        // Rules are a client-side shortcut only — the backend still enforces them on submit, so a
+        // failed fetch here just means the guidance message won't show up before that.
+      });
   }, []);
 
   // Reset answers whenever the destination changes, since that's what determines the question set.
@@ -35,23 +47,39 @@ export function ConsultationPage() {
     if (!destinationCountryId) {
       setQuestions([]);
       setSelectOriginNotice(false);
+      setBlockedMessage(null);
       return;
     }
 
     if (!originCountryId) {
       setQuestions([]);
       setSelectOriginNotice(true);
+      setBlockedMessage(null);
       return;
     }
 
     setSelectOriginNotice(false);
+
+    // A matching rule is an outright ban — resolve and show its message without ever calling the
+    // questions endpoint, since there's nothing left to ask.
+    const matchedRule = rules.find(
+      (r) => r.toCountryId === destinationCountryId && r.fromCountryIds.includes(originCountryId),
+    );
+    if (matchedRule) {
+      const originName = countries.find((c) => c.id === originCountryId)?.name ?? '';
+      setBlockedMessage(matchedRule.message.replaceAll(FROM_COUNTRY_PLACEHOLDER, originName));
+      setQuestions([]);
+      return;
+    }
+    setBlockedMessage(null);
+
     setLoadingQuestions(true);
     apiClient
       .get<QuestionDto[]>('/api/consultation/questions', { params: { destinationCountryId } })
       .then((res) => setQuestions(res.data.sort((a, b) => a.displayOrder - b.displayOrder)))
       .catch(() => setError('Could not load the consultation questions for this country. Please try again later.'))
       .finally(() => setLoadingQuestions(false));
-  }, [originCountryId, destinationCountryId]);
+  }, [originCountryId, destinationCountryId, rules, countries]);
 
   const allAnswered =
     originCountryId !== '' && destinationCountryId !== '' && questions.length > 0 && questions.every((q) => answers[q.id]);
@@ -148,6 +176,8 @@ export function ConsultationPage() {
           </div>
         )}
 
+        {blockedMessage && <ErrorAlert message={blockedMessage} />}
+
         {loadingQuestions && (
           <div className="flex justify-center py-8">
             <Loader2 className="h-6 w-6 animate-spin text-brand-600" />
@@ -155,6 +185,7 @@ export function ConsultationPage() {
         )}
 
         {!loadingQuestions &&
+          !blockedMessage &&
           questions.map((question, index) => (
             <Card key={question.id}>
               <p className="mb-3 text-sm font-semibold text-slate-800">
@@ -185,7 +216,7 @@ export function ConsultationPage() {
             </Card>
           ))}
 
-        {destinationCountryId && !loadingQuestions && !selectOriginNotice && (
+        {destinationCountryId && !loadingQuestions && !selectOriginNotice && !blockedMessage && (
           <Button type="submit" disabled={!allAnswered || submitting} className="w-full py-3 text-base">
             {submitting ? 'Calculating your result…' : 'Get My Eligibility Score'}
           </Button>

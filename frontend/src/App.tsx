@@ -14,6 +14,7 @@ import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AdminScoringFactorsPage } from './pages/admin/AdminScoringFactorsPage';
 import { AdminCountriesPage } from './pages/admin/AdminCountriesPage';
 import { AdminQuestionsPage } from './pages/admin/AdminQuestionsPage';
+import { AdminRulesPage } from './pages/admin/AdminRulesPage';
 import { AdminMenuPage } from './pages/admin/AdminMenuPage';
 import { AdminThresholdsPage } from './pages/admin/AdminThresholdsPage';
 import { AdminResultsPage } from './pages/admin/AdminResultsPage';
@@ -59,6 +60,7 @@ function App() {
           <Route path="scoring-factors" element={<AdminScoringFactorsPage />} />
           <Route path="countries" element={<AdminCountriesPage />} />
           <Route path="questions" element={<AdminQuestionsPage />} />
+          <Route path="rules" element={<AdminRulesPage />} />
           <Route path="menu" element={<AdminMenuPage />} />
           <Route path="thresholds" element={<AdminThresholdsPage />} />
           <Route path="testimonials" element={<AdminTestimonialsPage />} />

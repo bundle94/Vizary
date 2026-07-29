@@ -48,3 +48,11 @@ public interface IConsultationSubmissionLogRepository : IRepository<Consultation
 public interface ITestimonialRepository : IRepository<Testimonial>
 {
 }
+
+public interface IRuleRepository : IRepository<Rule>
+{
+    Task<List<Rule>> GetActiveWithCountriesAsync(CancellationToken ct = default);
+    Task<List<Rule>> GetAllWithCountriesAsync(CancellationToken ct = default);
+    Task<Rule?> GetByIdWithCountriesAsync(Guid id, CancellationToken ct = default);
+    Task<Rule?> FindMatchingActiveRuleAsync(Guid originCountryId, Guid destinationCountryId, CancellationToken ct = default);
+}
