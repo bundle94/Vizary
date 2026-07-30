@@ -19,12 +19,15 @@ var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
 if (!string.IsNullOrEmpty(databaseUrl))
 {
     // System.Uri doesn't recognize "postgres"/"postgresql" as a scheme with a port, so uri.Port comes
-    // back -1 even when one is present — swap in a scheme it does know purely for parsing.
+    // back -1 even when one is present — swap in a scheme it does know purely for parsing. Render's
+    // internal DATABASE_URL also omits the port entirely, which then reads back as http's default
+    // port (80) rather than -1 — IsDefaultPort catches that case so we fall back to Postgres's port.
     var parseableUrl = databaseUrl.Replace("postgres://", "http://").Replace("postgresql://", "http://");
     var uri = new Uri(parseableUrl);
     var userInfo = uri.UserInfo.Split(':', 2);
+    var port = uri.IsDefaultPort ? 5432 : uri.Port;
     builder.Configuration["ConnectionStrings:Default"] =
-        $"Host={uri.Host};Port={uri.Port};Database={uri.AbsolutePath.TrimStart('/')};" +
+        $"Host={uri.Host};Port={port};Database={uri.AbsolutePath.TrimStart('/')};" +
         $"Username={userInfo[0]};Password={userInfo[1]};SSL Mode=Require;Trust Server Certificate=true";
 }
 
