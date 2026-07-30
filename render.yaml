@@ -1,9 +1,3 @@
-envVarGroups:
-  - name: vizary-shared-secrets
-    envVars:
-      - key: SCORING_SHARED_SECRET
-        generateValue: true
-
 databases:
   - name: vizary-db
     databaseName: visaconsultation
@@ -21,8 +15,12 @@ services:
     rootDir: scoring-service
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    envVarGroups:
-      - vizary-shared-secrets
+    envVars:
+      # Enter the same value here and on vizary-api's SCORING_SHARED_SECRET prompt below — Render's
+      # flat services/databases blueprint format has no way to share one generated value between
+      # two independent services, so this has to be typed in twice at Blueprint-creation time.
+      - key: SCORING_SHARED_SECRET
+        sync: false
 
   - type: web
     name: vizary-api
@@ -33,9 +31,9 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    envVarGroups:
-      - vizary-shared-secrets
     envVars:
+      - key: SCORING_SHARED_SECRET
+        sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: vizary-db
