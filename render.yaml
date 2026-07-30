@@ -6,8 +6,9 @@ databases:
     region: oregon
 
 services:
-  # Internal-only — never exposed to the internet, reached by the API over Render's private network.
-  - type: pserv
+  # Private Services aren't available on the free workspace plan, so this is a regular public web
+  # service instead — still gated by the SCORING_SHARED_SECRET header check in app/main.py.
+  - type: web
     name: vizary-scoring
     runtime: docker
     plan: free
@@ -15,6 +16,7 @@ services:
     rootDir: scoring-service
     dockerfilePath: ./Dockerfile
     dockerContext: .
+    healthCheckPath: /health
     envVars:
       # Enter the same value here and on vizary-api's SCORING_SHARED_SECRET prompt below — Render's
       # flat services/databases blueprint format has no way to share one generated value between
@@ -46,7 +48,7 @@ services:
         generateValue: true
       - key: ScoringService__BaseUrl
         fromService:
-          type: pserv
+          type: web
           name: vizary-scoring
           property: hostport
       - key: SeedAdmin__Email
