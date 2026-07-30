@@ -13,6 +13,26 @@ using VisaConsultation.Infrastructure.Seeding;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Render's managed Postgres exposes a "postgres://user:pass@host:port/db" URI via DATABASE_URL rather
+// than the Npgsql keyword=value format appsettings.json uses locally — translate it when present.
+var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+if (!string.IsNullOrEmpty(databaseUrl))
+{
+    var uri = new Uri(databaseUrl);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    builder.Configuration["ConnectionStrings:Default"] =
+        $"Host={uri.Host};Port={uri.Port};Database={uri.AbsolutePath.TrimStart('/')};" +
+        $"Username={userInfo[0]};Password={userInfo[1]};SSL Mode=Require;Trust Server Certificate=true";
+}
+
+// Shared between the api and scoring-service via a Render env var group under one flat key, rather
+// than the nested ScoringService__SharedSecret name this config binds to elsewhere.
+var scoringSharedSecret = Environment.GetEnvironmentVariable("SCORING_SHARED_SECRET");
+if (!string.IsNullOrEmpty(scoringSharedSecret))
+{
+    builder.Configuration["ScoringService:SharedSecret"] = scoringSharedSecret;
+}
+
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplication();
 
@@ -94,6 +114,8 @@ app.UseCors("Frontend");
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapGet("/health", () => Results.Ok("healthy")).AllowAnonymous();
 
 app.MapControllers();
 

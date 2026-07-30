@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, Plane, X } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import { useAuth } from '../context/AuthContext';
 import type { MenuItemDto } from '../types/api';

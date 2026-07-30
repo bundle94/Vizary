@@ -1,0 +1,82 @@
+envVarGroups:
+  - name: vizary-shared-secrets
+    envVars:
+      - key: SCORING_SHARED_SECRET
+        generateValue: true
+
+databases:
+  - name: vizary-db
+    databaseName: visaconsultation
+    user: visaconsultation
+    plan: basic-256mb
+    region: oregon
+
+services:
+  # Internal-only — never exposed to the internet, reached by the API over Render's private network.
+  - type: pserv
+    name: vizary-scoring
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: scoring-service
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVarGroups:
+      - vizary-shared-secrets
+
+  - type: web
+    name: vizary-api
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVarGroups:
+      - vizary-shared-secrets
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vizary-db
+          property: connectionString
+      - key: Jwt__Issuer
+        value: VisaConsultation.Api
+      - key: Jwt__Audience
+        value: VisaConsultation.Client
+      - key: Jwt__SigningKey
+        generateValue: true
+      - key: ScoringService__BaseUrl
+        fromService:
+          type: pserv
+          name: vizary-scoring
+          property: hostport
+      - key: SeedAdmin__Email
+        sync: false
+      - key: SeedAdmin__Password
+        sync: false
+      - key: SeedAdmin__FullName
+        value: Platform Admin
+      # Render can't template two service URLs together in one field, and fromService only exposes
+      # private-network host/port — so this points at vizary-frontend's default *.onrender.com URL,
+      # which is deterministic from its service name below. Update both if you rename either service
+      # or attach a custom domain.
+      - key: Cors__AllowedOrigins__0
+        value: https://vizary-frontend.onrender.com
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+
+  - type: web
+    name: vizary-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      # Same caveat as Cors__AllowedOrigins__0 above — kept in sync with vizary-api's service name.
+      - key: VITE_API_BASE_URL
+        value: https://vizary-api.onrender.com

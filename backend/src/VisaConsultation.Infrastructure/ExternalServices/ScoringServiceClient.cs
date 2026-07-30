@@ -21,7 +21,16 @@ public class ScoringServiceClient : IScoringClient
     public ScoringServiceClient(HttpClient httpClient, IOptions<ScoringServiceSettings> options)
     {
         _httpClient = httpClient;
-        _httpClient.BaseAddress = new Uri(options.Value.BaseUrl);
+
+        // Render's private-service discovery hands us a bare "host:port" (no scheme) — docker-compose's
+        // "http://scoring-service:8000" already has one, so only add it when it's missing.
+        var baseUrl = options.Value.BaseUrl;
+        if (!baseUrl.Contains("://"))
+        {
+            baseUrl = $"http://{baseUrl}";
+        }
+
+        _httpClient.BaseAddress = new Uri(baseUrl);
         _httpClient.DefaultRequestHeaders.Add("X-Scoring-Secret", options.Value.SharedSecret);
     }
 
