@@ -14,4 +14,7 @@ public interface IConsultationService
 
     /// <summary>Most popular origin/destination countries across both saved and guest submissions.</summary>
     Task<TopCountriesDto> GetTopCountriesAsync(int take = 5, CancellationToken ct = default);
+
+    /// <summary>All-time count of guest (unsaved) consultations.</summary>
+    Task<int> GetGuestConsultationCountAsync(CancellationToken ct = default);
 }

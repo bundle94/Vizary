@@ -6,6 +6,7 @@ import type {
   ConsultationStatsDto,
   ConsultationStatsGranularity,
   CountryTravelCountDto,
+  GuestConsultationCountDto,
   QuestionScoreSummaryDto,
   TopCountriesDto,
   UserAdminDto,
@@ -90,12 +91,14 @@ export function AdminDashboardPage() {
   const [loadingStats, setLoadingStats] = useState(true);
   const [topCountries, setTopCountries] = useState<TopCountriesDto | null>(null);
   const [showOrigin, setShowOrigin] = useState(false);
+  const [guestCount, setGuestCount] = useState<number | null>(null);
 
   useEffect(() => {
     apiClient.get<UserAdminDto[]>('/api/admin/users').then((res) => setUsers(res.data));
     apiClient.get<AdminConsultationSummaryDto[]>('/api/admin/results').then((res) => setResults(res.data));
     apiClient.get<QuestionScoreSummaryDto>('/api/admin/questions/score-summary').then((res) => setScoreSummary(res.data));
     apiClient.get<TopCountriesDto>('/api/admin/results/top-countries').then((res) => setTopCountries(res.data));
+    apiClient.get<GuestConsultationCountDto>('/api/admin/results/guest-count').then((res) => setGuestCount(res.data.count));
   }, []);
 
   useEffect(() => {
@@ -126,6 +129,16 @@ export function AdminDashboardPage() {
             <div>
               <p className="text-2xl font-bold text-slate-900">{results.length}</p>
               <p className="text-xs text-slate-500">Saved consultations</p>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3">
+            <div>
+              <p className="text-lg font-semibold text-slate-700">{guestCount ?? '—'}</p>
+              <p className="text-xs text-slate-500">Unsaved (guest)</p>
+            </div>
+            <div>
+              <p className="text-lg font-semibold text-slate-700">{guestCount === null ? '—' : results.length + guestCount}</p>
+              <p className="text-xs text-slate-500">Combined total</p>
             </div>
           </div>
         </Card>

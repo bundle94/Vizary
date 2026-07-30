@@ -293,6 +293,9 @@ public class ConsultationService(
         return new TopCountriesDto(topDestinations, topOrigins);
     }
 
+    public Task<int> GetGuestConsultationCountAsync(CancellationToken ct = default) =>
+        submissionLogRepository.CountGuestAsync(ct);
+
     private static string? GetRiskFactorKey(CountryRiskCategory category) => category switch
     {
         CountryRiskCategory.War => WarFactorKey,

@@ -21,4 +21,8 @@ public class AdminResultsController(IConsultationService consultationService) : 
     [HttpGet("top-countries")]
     public async Task<ActionResult<TopCountriesDto>> GetTopCountries(CancellationToken ct) =>
         Ok(await consultationService.GetTopCountriesAsync(ct: ct));
+
+    [HttpGet("guest-count")]
+    public async Task<ActionResult<GuestConsultationCountDto>> GetGuestCount(CancellationToken ct) =>
+        Ok(new GuestConsultationCountDto(await consultationService.GetGuestConsultationCountAsync(ct)));
 }

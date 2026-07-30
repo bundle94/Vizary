@@ -43,6 +43,7 @@ public interface IConsultationSessionRepository : IRepository<ConsultationSessio
 public interface IConsultationSubmissionLogRepository : IRepository<ConsultationSubmissionLog>
 {
     Task<List<ConsultationSubmissionLog>> GetAllWithCountriesAsync(CancellationToken ct = default);
+    Task<int> CountGuestAsync(CancellationToken ct = default);
 }
 
 public interface ITestimonialRepository : IRepository<Testimonial>

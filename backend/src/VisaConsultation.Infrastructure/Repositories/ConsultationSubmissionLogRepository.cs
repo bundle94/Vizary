@@ -10,4 +10,7 @@ public class ConsultationSubmissionLogRepository(AppDbContext context)
 {
     public async Task<List<ConsultationSubmissionLog>> GetAllWithCountriesAsync(CancellationToken ct = default) =>
         await Set.Include(l => l.OriginCountry).Include(l => l.DestinationCountry).ToListAsync(ct);
+
+    public async Task<int> CountGuestAsync(CancellationToken ct = default) =>
+        await Set.CountAsync(l => l.IsGuest, ct);
 }

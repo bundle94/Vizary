@@ -56,3 +56,5 @@ public record ConsultationStatsDto(string Granularity, List<ConsultationStatsBuc
 public record CountryTravelCountDto(string CountryName, int Count);
 
 public record TopCountriesDto(List<CountryTravelCountDto> TopDestinations, List<CountryTravelCountDto> TopOrigins);
+
+public record GuestConsultationCountDto(int Count);

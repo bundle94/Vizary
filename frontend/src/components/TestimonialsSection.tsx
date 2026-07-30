@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Quote } from 'lucide-react';
 import type { TestimonialDto } from '../types/api';
 
 const PAGE_SIZE = 3;
+const AUTO_ADVANCE_MS = 6000;
 
 function TestimonialCard({ testimonial }: { testimonial: TestimonialDto }) {
   return (
@@ -16,20 +17,32 @@ function TestimonialCard({ testimonial }: { testimonial: TestimonialDto }) {
 
 export function TestimonialsSection({ testimonials }: { testimonials: TestimonialDto[] }) {
   const [page, setPage] = useState(0);
-
-  if (testimonials.length === 0) return null;
+  const [paused, setPaused] = useState(false);
 
   const pageCount = Math.ceil(testimonials.length / PAGE_SIZE);
   const showCarousel = testimonials.length > PAGE_SIZE;
-  const visible = testimonials.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  const pages = Array.from({ length: pageCount }, (_, i) => testimonials.slice(i * PAGE_SIZE, i * PAGE_SIZE + PAGE_SIZE));
 
   const prev = () => setPage((p) => (p - 1 + pageCount) % pageCount);
   const next = () => setPage((p) => (p + 1) % pageCount);
 
+  // Restarts on every page change (auto or manual) so there's always a full pause after the last move.
+  useEffect(() => {
+    if (!showCarousel || paused) return;
+    const id = setInterval(next, AUTO_ADVANCE_MS);
+    return () => clearInterval(id);
+  }, [showCarousel, paused, page, pageCount]);
+
+  if (testimonials.length === 0) return null;
+
   return (
     <section>
       <h2 className="mb-6 text-center text-2xl font-bold text-slate-900">What our users say</h2>
-      <div className="flex items-center gap-3">
+      <div
+        className="flex items-center gap-3"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+      >
         {showCarousel && (
           <button
             type="button"
@@ -41,10 +54,19 @@ export function TestimonialsSection({ testimonials }: { testimonials: Testimonia
           </button>
         )}
 
-        <div className="grid flex-1 gap-6 sm:grid-cols-3">
-          {visible.map((testimonial) => (
-            <TestimonialCard key={testimonial.id} testimonial={testimonial} />
-          ))}
+        <div className="flex-1 overflow-hidden">
+          <div
+            className="flex transition-transform duration-700 ease-in-out"
+            style={{ transform: `translateX(-${page * 100}%)` }}
+          >
+            {pages.map((group, i) => (
+              <div key={i} className="grid w-full shrink-0 gap-6 sm:grid-cols-3">
+                {group.map((testimonial) => (
+                  <TestimonialCard key={testimonial.id} testimonial={testimonial} />
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
 
         {showCarousel && (

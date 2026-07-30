@@ -151,6 +151,10 @@ export interface TopCountriesDto {
   topOrigins: CountryTravelCountDto[];
 }
 
+export interface GuestConsultationCountDto {
+  count: number;
+}
+
 export interface TestimonialDto {
   id: string;
   authorName: string;
