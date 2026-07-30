@@ -18,7 +18,10 @@ var builder = WebApplication.CreateBuilder(args);
 var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
 if (!string.IsNullOrEmpty(databaseUrl))
 {
-    var uri = new Uri(databaseUrl);
+    // System.Uri doesn't recognize "postgres"/"postgresql" as a scheme with a port, so uri.Port comes
+    // back -1 even when one is present — swap in a scheme it does know purely for parsing.
+    var parseableUrl = databaseUrl.Replace("postgres://", "http://").Replace("postgresql://", "http://");
+    var uri = new Uri(parseableUrl);
     var userInfo = uri.UserInfo.Split(':', 2);
     builder.Configuration["ConnectionStrings:Default"] =
         $"Host={uri.Host};Port={uri.Port};Database={uri.AbsolutePath.TrimStart('/')};" +
