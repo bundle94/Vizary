@@ -133,12 +133,12 @@ export function AdminDashboardPage() {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3">
             <div>
-              <p className="text-xs font-semibold text-slate-700">{guestCount ?? '—'}</p>
-              <p className="text-xs text-slate-500">Unsaved (guest)</p>
+              <p className="text-xs font-semibold text-slate-700">{guestCount ?? '—'} Unsaved (guest)</p>
+              {/*<p className="text-xs text-slate-500">Unsaved (guest)</p>*/}
             </div>
             <div>
-              <p className="text-xs font-semibold text-slate-700">{guestCount === null ? '—' : results.length + guestCount}</p>
-              <p className="text-xs text-slate-500">Combined total</p>
+              <p className="text-xs font-semibold text-slate-700">{guestCount === null ? '—' : results.length + guestCount} Combined total</p>
+              {/*<p className="text-xs text-slate-500">Combined total</p>*/}
             </div>
           </div>
         </Card>
