@@ -131,7 +131,7 @@ export function AdminDashboardPage() {
               <p className="text-xs text-slate-500">Saved consultations</p>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3">
+          <div className="mt-3 grid grid-cols-2 gap-3 pt-3">
             <div>
               <p className="text-xs font-semibold text-slate-700">{guestCount ?? '—'} Unsaved (guest)</p>
               {/*<p className="text-xs text-slate-500">Unsaved (guest)</p>*/}
