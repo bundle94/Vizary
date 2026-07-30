@@ -46,11 +46,11 @@ services:
         value: VisaConsultation.Client
       - key: Jwt__SigningKey
         generateValue: true
+      # Render's private networking (internal service-to-service hostnames) also isn't available on
+      # the free workspace plan, so this points at vizary-scoring's public URL directly — same
+      # deterministic-subdomain caveat as the other two hardcoded URLs below.
       - key: ScoringService__BaseUrl
-        fromService:
-          type: web
-          name: vizary-scoring
-          property: hostport
+        value: https://vizary-scoring.onrender.com
       - key: SeedAdmin__Email
         sync: false
       - key: SeedAdmin__Password
