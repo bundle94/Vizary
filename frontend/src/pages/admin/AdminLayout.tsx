@@ -28,8 +28,8 @@ const links = [
 export function AdminLayout() {
   return (
     <div className="flex flex-col gap-6 md:flex-row">
-      <aside className="shrink-0 md:w-56">
-        <nav className="flex flex-row gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+      <aside className="shrink-0 md:w-56 md:self-start md:sticky md:top-20">
+        <nav className="flex flex-row gap-1 overflow-x-auto md:flex-col md:max-h-[calc(100vh-6rem)] md:overflow-y-auto">
           {links.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}

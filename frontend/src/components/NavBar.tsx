@@ -28,8 +28,8 @@ export function NavBar() {
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link to="/" className="flex items-center gap-2 text-lg font-semibold text-brand-700">
-          <Plane className="h-6 w-6 text-brand-600" />
-          VizaryGlobal
+          {/*<Plane className="h-6 w-6 text-brand-600" />*/}
+          Vizary Global
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">
