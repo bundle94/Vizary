@@ -265,6 +265,19 @@ export interface PaymentTotalDto {
   totalAmount: number;
 }
 
+export interface ScheduleConsultationResponse {
+  consultationId: string;
+}
+
+export interface AdminConsultationDto {
+  inviteeName: string;
+  inviteeEmail: string;
+  consultationType: string;
+  scheduledAt: string;
+  hostName: string;
+  paymentReference: string;
+}
+
 export interface ApiErrorResponse {
   error: string;
 }

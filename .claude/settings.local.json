@@ -22,7 +22,16 @@
       "Bash(/Library/PostgreSQL/16/bin/pg_ctl -D /private/tmp/claude-501/-Users-user-projects-VisaConsultation/af2a779f-626a-4303-8f8f-7db91b13d594/scratchpad/pgdata -o '-p 5433 -k /tmp' -l /private/tmp/claude-501/-Users-user-projects-VisaConsultation/af2a779f-626a-4303-8f8f-7db91b13d594/scratchpad/pgdata/server.log start)",
       "Bash(/Library/PostgreSQL/16/bin/psql -h localhost -p 5433 -U postgres -c \"CREATE DATABASE visaconsultation;\")",
       "Bash(curl -s -o /dev/null -w \"health: %{http_code}\\\\n\" http://localhost:5000/health)",
-      "Bash(curl -s -w \"\\\\nHTTP %{http_code}\\\\n\" -X POST http://localhost:5000/api/payments/initialize -H \"Content-Type: application/json\" -d '{\"feeKey\":\"ONE_ON_ONE_CONSULTATION_FEE\",\"email\":\"guest@example.com\",\"fullName\":\"Guest Person\"}')"
+      "Bash(curl -s -w \"\\\\nHTTP %{http_code}\\\\n\" -X POST http://localhost:5000/api/payments/initialize -H \"Content-Type: application/json\" -d '{\"feeKey\":\"ONE_ON_ONE_CONSULTATION_FEE\",\"email\":\"guest@example.com\",\"fullName\":\"Guest Person\"}')",
+      "Bash(dotnet ef *)",
+      "Bash(echo \"tsc exit: $?\")",
+      "Bash(/Library/PostgreSQL/16/bin/psql -h localhost -p 5433 -U postgres -d visaconsultation -c '\\\\d \"BookedConsultations\"')",
+      "Bash(curl -s -w '\\\\nHTTP %{http_code}\\\\n' -X POST http://localhost:5000/api/booking/schedule -H 'Content-Type: application/json' -d '{\"fullName\":\"Attacker\",\"email\":\"a@b.com\",\"eventUri\":\"http://169.254.169.254/latest/meta-data/\",\"inviteeUri\":null}')",
+      "Bash(curl -s -w '\\\\nHTTP %{http_code}\\\\n' -X POST http://localhost:5000/api/booking/confirm -H 'Content-Type: application/json' -d '{\"consultationId\":\"00000000-0000-0000-0000-000000000001\",\"reference\":\"made-up-ref\"}')",
+      "Bash(python3 -m json.tool)",
+      "Bash(grep -iA 25 \"exception\\\\|fail:\")",
+      "Bash(SCORING_SHARED_SECRET=\"CHANGE_ME_DEV_SHARED_SECRET\" .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000)",
+      "Bash(curl -s -o /dev/null -w \"scoring /health: %{http_code}\\\\n\" http://localhost:8000/health)"
     ]
   }
 }

@@ -23,6 +23,7 @@ import { AdminFeesPage } from './pages/admin/AdminFeesPage';
 import { AdminPaymentGatewaysPage } from './pages/admin/AdminPaymentGatewaysPage';
 import { AdminSchedulingPlatformsPage } from './pages/admin/AdminSchedulingPlatformsPage';
 import { AdminPaymentsPage } from './pages/admin/AdminPaymentsPage';
+import { AdminConsultationsPage } from './pages/admin/AdminConsultationsPage';
 
 function App() {
   return (
@@ -72,6 +73,7 @@ function App() {
           <Route path="payment-gateways" element={<AdminPaymentGatewaysPage />} />
           <Route path="scheduling" element={<AdminSchedulingPlatformsPage />} />
           <Route path="payments" element={<AdminPaymentsPage />} />
+          <Route path="consultations" element={<AdminConsultationsPage />} />
           <Route path="results" element={<AdminResultsPage />} />
         </Route>
       </Routes>

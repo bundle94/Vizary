@@ -77,3 +77,8 @@ public interface ISchedulingPlatformRepository : IRepository<SchedulingPlatform>
 {
     Task<SchedulingPlatform?> GetActiveAsync(CancellationToken ct = default);
 }
+
+public interface IBookedConsultationRepository : IRepository<BookedConsultation>
+{
+    Task<BookedConsultation?> GetBySchedulingEventUriAsync(string eventUri, CancellationToken ct = default);
+}

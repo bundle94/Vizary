@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import {
   BarChart3,
+  CalendarCheck,
   CalendarClock,
   CreditCard,
   Flag,
@@ -30,6 +31,7 @@ const links = [
   { to: '/admin/payment-gateways', label: 'Payment Gateways', icon: CreditCard },
   { to: '/admin/scheduling', label: 'Scheduling', icon: CalendarClock },
   { to: '/admin/payments', label: 'Payments', icon: Receipt },
+  { to: '/admin/consultations', label: 'Consultations', icon: CalendarCheck },
   { to: '/admin/results', label: 'Results', icon: BarChart3 },
 ];
 

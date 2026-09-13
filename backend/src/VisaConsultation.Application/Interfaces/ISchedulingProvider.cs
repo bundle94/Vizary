@@ -13,4 +13,10 @@ public interface ISchedulingProvider
     string Name { get; }
 
     Task<string> GetBookingUrlAsync(SchedulingPrefill prefill, CancellationToken ct = default);
+
+    /// <summary>
+    /// Looks up a slot the customer has already booked. eventUri/inviteeUri come from the browser,
+    /// so implementations must validate they actually belong to the provider before calling out.
+    /// </summary>
+    Task<ScheduledEventDetails> GetScheduledEventAsync(string eventUri, string? inviteeUri, CancellationToken ct = default);
 }

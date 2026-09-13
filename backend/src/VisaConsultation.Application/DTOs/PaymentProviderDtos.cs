@@ -13,3 +13,13 @@ public record PaymentVerificationResult(bool Success, string Status, decimal Amo
 
 // Contract with ISchedulingProvider (Calendly today).
 public record SchedulingPrefill(string Name, string Email);
+
+// What a scheduling provider reports back about an already-booked slot. StartTime is always UTC.
+// InviteeName/InviteeEmail are the platform's own record of who booked, which can differ from the
+// values we prefilled if the customer edited them on the booking page.
+public record ScheduledEventDetails(
+    string EventTypeName,
+    DateTime StartTime,
+    string HostName,
+    string? InviteeName,
+    string? InviteeEmail);

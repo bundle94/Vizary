@@ -25,6 +25,7 @@ public class AppDbContext : DbContext
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<PaymentGateway> PaymentGateways => Set<PaymentGateway>();
     public DbSet<SchedulingPlatform> SchedulingPlatforms => Set<SchedulingPlatform>();
+    public DbSet<BookedConsultation> BookedConsultations => Set<BookedConsultation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

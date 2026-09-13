@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button, ErrorAlert } from './ui';
 import { apiClient, extractErrorMessage } from '../lib/apiClient';
-import type { BookingUrlResponse, InitializePaymentResponse, PublicFeeDto, VerifyPaymentResponse } from '../types/api';
+import type {
+  BookingUrlResponse,
+  InitializePaymentResponse,
+  PublicFeeDto,
+  ScheduleConsultationResponse,
+  VerifyPaymentResponse,
+} from '../types/api';
 
 const FEE_KEY = 'ONE_ON_ONE_CONSULTATION_FEE';
 const POLL_INTERVAL_MS = 3000;
 
-type Step = 'details' | 'payment' | 'scheduling';
+type Step = 'details' | 'scheduling' | 'payment' | 'done';
 
 export function BookingModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [step, setStep] = useState<Step>('details');
@@ -16,9 +23,13 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [paymentInfo, setPaymentInfo] = useState<InitializePaymentResponse | null>(null);
   const [schedulingUrl, setSchedulingUrl] = useState<string | null>(null);
+  const [consultationId, setConsultationId] = useState<string | null>(null);
+  const [paymentInfo, setPaymentInfo] = useState<InitializePaymentResponse | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Calendly can emit the same "scheduled" message more than once; this keeps us from
+  // double-booking the follow-up work even though the backend is idempotent too.
+  const handledScheduleRef = useRef(false);
 
   const stopPolling = () => {
     if (pollRef.current) {
@@ -39,39 +50,82 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
   useEffect(() => {
     if (open) return;
     stopPolling();
+    handledScheduleRef.current = false;
     setStep('details');
     setFullName('');
     setEmail('');
     setError(null);
-    setPaymentInfo(null);
     setSchedulingUrl(null);
+    setConsultationId(null);
+    setPaymentInfo(null);
     setSubmitting(false);
   }, [open]);
 
   // Stop polling if the component unmounts mid-payment.
   useEffect(() => stopPolling, []);
 
+  // Scheduling now comes first: once Calendly reports a booked slot we record it (server-side the
+  // details are re-fetched from Calendly, never trusted from here) and move on to payment.
+  useEffect(() => {
+    if (step !== 'scheduling' || !schedulingUrl) return;
+
+    const schedulingOrigin = new URL(schedulingUrl).origin;
+
+    const onMessage = async (e: MessageEvent) => {
+      if (e.origin !== schedulingOrigin) return;
+      if (e.data?.event !== 'calendly.event_scheduled') return;
+      if (handledScheduleRef.current) return;
+      handledScheduleRef.current = true;
+
+      setError(null);
+      setSubmitting(true);
+      try {
+        const { data: scheduled } = await apiClient.post<ScheduleConsultationResponse>('/api/booking/schedule', {
+          fullName,
+          email,
+          eventUri: e.data?.payload?.event?.uri,
+          inviteeUri: e.data?.payload?.invitee?.uri,
+        });
+        setConsultationId(scheduled.consultationId);
+
+        const { data: payment } = await apiClient.post<InitializePaymentResponse>('/api/payments/initialize', {
+          feeKey: FEE_KEY,
+          email,
+          fullName,
+        });
+        setPaymentInfo(payment);
+        setStep('payment');
+      } catch (err) {
+        handledScheduleRef.current = false;
+        setError(extractErrorMessage(err, 'Your slot was booked but we could not start the payment. Please contact support.'));
+      } finally {
+        setSubmitting(false);
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [step, schedulingUrl, fullName, email]);
+
   const handleDetailsSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      const { data } = await apiClient.post<InitializePaymentResponse>('/api/payments/initialize', {
-        feeKey: FEE_KEY,
-        email,
-        fullName,
+      const { data } = await apiClient.get<BookingUrlResponse>('/api/booking/scheduling-url', {
+        params: { fullName, email },
       });
-      setPaymentInfo(data);
-      setStep('payment');
+      setSchedulingUrl(data.url);
+      setStep('scheduling');
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not start the payment. Please try again.'));
+      setError(extractErrorMessage(err, 'Could not open the booking calendar. Please try again.'));
     } finally {
       setSubmitting(false);
     }
   };
 
   // Every gateway hands back a real hosted-checkout URL in authorizationUrl (Paystack's own
-  // checkout page, Flutterwave's, or a future provider's) — opening that directly instead of a
+  // checkout page, Flutterwave's, Stripe Checkout), so opening that directly instead of a
   // gateway-specific JS SDK means this modal never needs to know which gateway is active.
   const handlePayNow = () => {
     if (!paymentInfo) return;
@@ -99,9 +153,8 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
         if (data.verified) {
           stopPolling();
           popup.close();
-          const bookingRes = await apiClient.get<BookingUrlResponse>('/api/booking/scheduling-url', { params: { reference } });
-          setSchedulingUrl(bookingRes.data.url);
-          setStep('scheduling');
+          await apiClient.post('/api/booking/confirm', { consultationId, reference });
+          setStep('done');
           setSubmitting(false);
         }
         // Not verified yet — the provider may still be waiting on the user, keep polling silently.
@@ -113,13 +166,23 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
     }, POLL_INTERVAL_MS);
   };
 
+  // Calendly only posts scheduling events back to the parent page when the embed identifies
+  // itself as an inline embed on this domain.
+  const embeddedSchedulingUrl = schedulingUrl
+    ? `${schedulingUrl}${schedulingUrl.includes('?') ? '&' : '?'}embed_domain=${encodeURIComponent(
+        window.location.hostname,
+      )}&embed_type=Inline`
+    : null;
+
   return (
     <Modal open={open} onClose={onClose}>
       {step === 'details' && (
         <div>
           <h3 className="text-lg font-semibold text-slate-900">Book a 1-on-1 Consultation</h3>
           <p className="mt-1 text-sm text-slate-500">
-            {fee ? `A one-time fee of ${fee.currency} ${fee.amount.toFixed(2)} applies.` : 'Loading pricing…'}
+            {fee
+              ? `Pick a time that works for you, then pay the ${fee.currency} ${fee.amount.toFixed(2)} fee to confirm.`
+              : 'Loading pricing…'}
           </p>
           {error && (
             <div className="mt-3">
@@ -147,9 +210,24 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
               />
             </div>
             <Button type="submit" disabled={submitting || !fee} className="w-full py-2.5">
-              {submitting ? 'Please wait…' : 'Continue to Payment'}
+              {submitting ? 'Please wait…' : 'Pick a Time'}
             </Button>
           </form>
+        </div>
+      )}
+
+      {step === 'scheduling' && embeddedSchedulingUrl && (
+        <div>
+          <h3 className="text-lg font-semibold text-slate-900">Pick a time</h3>
+          <p className="mt-1 text-sm text-slate-500">
+            {submitting ? 'Confirming your slot…' : "Once you've picked a slot, we'll take you to payment to confirm it."}
+          </p>
+          {error && (
+            <div className="mt-3">
+              <ErrorAlert message={error} />
+            </div>
+          )}
+          <iframe title="Book your consultation" src={embeddedSchedulingUrl} className="mt-3 h-[600px] w-full rounded-lg border-0" />
         </div>
       )}
 
@@ -157,28 +235,29 @@ export function BookingModal({ open, onClose }: { open: boolean; onClose: () => 
         <div>
           <h3 className="text-lg font-semibold text-slate-900">Payment</h3>
           <p className="mt-1 text-sm text-slate-500">
-            You're about to pay {paymentInfo.currency} {paymentInfo.amount.toFixed(2)} to book your consultation.
+            Your slot is reserved. Pay {paymentInfo.currency} {paymentInfo.amount.toFixed(2)} to confirm your consultation.
           </p>
           {error && (
             <div className="mt-3">
               <ErrorAlert message={error} />
             </div>
           )}
-          <div className="mt-4 flex gap-2">
-            <Button variant="secondary" onClick={() => setStep('details')} className="px-3 py-2.5">
-              Back
-            </Button>
-            <Button onClick={handlePayNow} disabled={submitting} className="flex-1 py-2.5">
-              {submitting ? 'Processing…' : 'Pay Now'}
-            </Button>
-          </div>
+          <Button onClick={handlePayNow} disabled={submitting} className="mt-4 w-full py-2.5">
+            {submitting ? 'Processing…' : 'Pay Now'}
+          </Button>
         </div>
       )}
 
-      {step === 'scheduling' && schedulingUrl && (
-        <div>
-          <h3 className="mb-3 text-lg font-semibold text-slate-900">Pick a time</h3>
-          <iframe title="Book your consultation" src={schedulingUrl} className="h-[600px] w-full rounded-lg border-0" />
+      {step === 'done' && (
+        <div className="py-4 text-center">
+          <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
+          <h3 className="mt-3 text-lg font-semibold text-slate-900">Your consultation is confirmed</h3>
+          <p className="mt-1 text-sm text-slate-500">
+            We've emailed your booking details. We look forward to speaking with you.
+          </p>
+          <Button onClick={onClose} className="mt-5 w-full py-2.5">
+            Done
+          </Button>
         </div>
       )}
     </Modal>

@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
         services.AddScoped<IPaymentGatewayRepository, PaymentGatewayRepository>();
         services.AddScoped<ISchedulingPlatformRepository, SchedulingPlatformRepository>();
+        services.AddScoped<IBookedConsultationRepository, BookedConsultationRepository>();
 
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
@@ -45,7 +46,8 @@ public static class DependencyInjection
         services.AddHttpClient<IPaymentProvider, PaystackPaymentProvider>();
         services.AddHttpClient<IPaymentProvider, FlutterwavePaymentProvider>();
         services.AddHttpClient<IPaymentProvider, StripePaymentProvider>();
-        services.AddScoped<ISchedulingProvider, CalendlySchedulingProvider>();
+        // HttpClient-backed now that reading a booked slot back requires Calendly's API.
+        services.AddHttpClient<ISchedulingProvider, CalendlySchedulingProvider>();
 
         return services;
     }
