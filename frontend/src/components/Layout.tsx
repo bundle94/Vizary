@@ -7,7 +7,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <NavBar />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
       <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-400">
-        VisaConsult — a demo visa eligibility consultation platform.
+        Vizary Global - your number one visa eligibility consultation platform.
       </footer>
     </div>
   );

@@ -18,6 +18,10 @@ public static class DependencyInjection
 
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
         services.Configure<ScoringServiceSettings>(configuration.GetSection(ScoringServiceSettings.SectionName));
+        services.Configure<PaystackSettings>(configuration.GetSection(PaystackSettings.SectionName));
+        services.Configure<FlutterwaveSettings>(configuration.GetSection(FlutterwaveSettings.SectionName));
+        services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
+        services.Configure<CalendlySettings>(configuration.GetSection(CalendlySettings.SectionName));
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ICountryRepository, CountryRepository>();
@@ -29,11 +33,19 @@ public static class DependencyInjection
         services.AddScoped<IConsultationSubmissionLogRepository, ConsultationSubmissionLogRepository>();
         services.AddScoped<ITestimonialRepository, TestimonialRepository>();
         services.AddScoped<IRuleRepository, RuleRepository>();
+        services.AddScoped<IFeeRepository, FeeRepository>();
+        services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
+        services.AddScoped<IPaymentGatewayRepository, PaymentGatewayRepository>();
+        services.AddScoped<ISchedulingPlatformRepository, SchedulingPlatformRepository>();
 
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 
         services.AddHttpClient<IScoringClient, ScoringServiceClient>();
+        services.AddHttpClient<IPaymentProvider, PaystackPaymentProvider>();
+        services.AddHttpClient<IPaymentProvider, FlutterwavePaymentProvider>();
+        services.AddHttpClient<IPaymentProvider, StripePaymentProvider>();
+        services.AddScoped<ISchedulingProvider, CalendlySchedulingProvider>();
 
         return services;
     }

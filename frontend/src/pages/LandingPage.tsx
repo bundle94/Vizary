@@ -5,6 +5,7 @@ import { apiClient } from '../lib/apiClient';
 import type { TestimonialDto } from '../types/api';
 import { Button, Card } from '../components/ui';
 import { TestimonialsSection } from '../components/TestimonialsSection';
+import { PartnerConsultationSection } from '../components/PartnerConsultationSection';
 
 export function LandingPage() {
   const [testimonials, setTestimonials] = useState<TestimonialDto[]>([]);
@@ -60,6 +61,8 @@ export function LandingPage() {
       </section>
 
       <TestimonialsSection testimonials={testimonials} />
+
+      <PartnerConsultationSection />
     </div>
   );
 }

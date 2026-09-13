@@ -21,6 +21,7 @@ export function ConsultationPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectOriginNotice, setSelectOriginNotice] = useState(false);
   const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
+  const [sameCountryError, setSameCountryError] = useState(false);
 
   useEffect(() => {
     apiClient
@@ -48,6 +49,7 @@ export function ConsultationPage() {
       setQuestions([]);
       setSelectOriginNotice(false);
       setBlockedMessage(null);
+      setSameCountryError(false);
       return;
     }
 
@@ -55,10 +57,19 @@ export function ConsultationPage() {
       setQuestions([]);
       setSelectOriginNotice(true);
       setBlockedMessage(null);
+      setSameCountryError(false);
       return;
     }
 
     setSelectOriginNotice(false);
+
+    if (originCountryId === destinationCountryId) {
+      setQuestions([]);
+      setBlockedMessage(null);
+      setSameCountryError(true);
+      return;
+    }
+    setSameCountryError(false);
 
     // A matching rule is an outright ban — resolve and show its message without ever calling the
     // questions endpoint, since there's nothing left to ask.
@@ -176,6 +187,8 @@ export function ConsultationPage() {
           </div>
         )}
 
+        {sameCountryError && <ErrorAlert message="The country you are applying from and the country you are applying to cannot be the same. Please select two different countries." />}
+
         {blockedMessage && <ErrorAlert message={blockedMessage} />}
 
         {loadingQuestions && (
@@ -216,7 +229,7 @@ export function ConsultationPage() {
             </Card>
           ))}
 
-        {destinationCountryId && !loadingQuestions && !selectOriginNotice && !blockedMessage && (
+        {destinationCountryId && !loadingQuestions && !selectOriginNotice && !blockedMessage && !sameCountryError && (
           <Button type="submit" disabled={!allAnswered || submitting} className="w-full py-3 text-base">
             {submitting ? 'Calculating your result…' : 'Get My Eligibility Score'}
           </Button>

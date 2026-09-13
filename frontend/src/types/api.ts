@@ -204,6 +204,67 @@ export interface AdminRuleDto {
   isActive: boolean;
 }
 
+export interface PublicFeeDto {
+  key: string;
+  amount: number;
+  currency: string;
+}
+
+export interface FeeDto {
+  id: string;
+  key: string;
+  amount: number;
+  currency: string;
+  isActive: boolean;
+}
+
+export interface InitializePaymentResponse {
+  reference: string;
+  accessCode: string;
+  authorizationUrl: string;
+  publicKey: string;
+  amount: number;
+  currency: string;
+}
+
+export interface VerifyPaymentResponse {
+  verified: boolean;
+  status: string;
+}
+
+export interface BookingUrlResponse {
+  url: string;
+}
+
+export interface PaymentGatewayDto {
+  id: string;
+  name: string;
+  isActive: boolean;
+  isSelectable: boolean;
+}
+
+export interface SchedulingPlatformDto {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface AdminPaymentDto {
+  reference: string;
+  feeKey: string;
+  fullName: string;
+  email: string;
+  amount: number;
+  currency: string;
+  paidAt: string;
+  gateway: string;
+}
+
+export interface PaymentTotalDto {
+  currency: string;
+  totalAmount: number;
+}
+
 export interface ApiErrorResponse {
   error: string;
 }

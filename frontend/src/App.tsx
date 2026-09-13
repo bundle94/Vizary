@@ -19,6 +19,10 @@ import { AdminMenuPage } from './pages/admin/AdminMenuPage';
 import { AdminThresholdsPage } from './pages/admin/AdminThresholdsPage';
 import { AdminResultsPage } from './pages/admin/AdminResultsPage';
 import { AdminTestimonialsPage } from './pages/admin/AdminTestimonialsPage';
+import { AdminFeesPage } from './pages/admin/AdminFeesPage';
+import { AdminPaymentGatewaysPage } from './pages/admin/AdminPaymentGatewaysPage';
+import { AdminSchedulingPlatformsPage } from './pages/admin/AdminSchedulingPlatformsPage';
+import { AdminPaymentsPage } from './pages/admin/AdminPaymentsPage';
 
 function App() {
   return (
@@ -64,6 +68,10 @@ function App() {
           <Route path="menu" element={<AdminMenuPage />} />
           <Route path="thresholds" element={<AdminThresholdsPage />} />
           <Route path="testimonials" element={<AdminTestimonialsPage />} />
+          <Route path="fees" element={<AdminFeesPage />} />
+          <Route path="payment-gateways" element={<AdminPaymentGatewaysPage />} />
+          <Route path="scheduling" element={<AdminSchedulingPlatformsPage />} />
+          <Route path="payments" element={<AdminPaymentsPage />} />
           <Route path="results" element={<AdminResultsPage />} />
         </Route>
       </Routes>

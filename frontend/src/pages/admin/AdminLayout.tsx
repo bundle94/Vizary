@@ -1,6 +1,8 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import {
   BarChart3,
+  CalendarClock,
+  CreditCard,
   Flag,
   Gavel,
   Globe2,
@@ -8,8 +10,10 @@ import {
   ListChecks,
   Menu as MenuIcon,
   MessageSquareQuote,
+  Receipt,
   SlidersHorizontal,
   Users,
+  Wallet,
 } from 'lucide-react';
 
 const links = [
@@ -22,6 +26,10 @@ const links = [
   { to: '/admin/menu', label: 'Menu', icon: MenuIcon },
   { to: '/admin/thresholds', label: 'Thresholds', icon: SlidersHorizontal },
   { to: '/admin/testimonials', label: 'Testimonials', icon: MessageSquareQuote },
+  { to: '/admin/fees', label: 'Fees', icon: Wallet },
+  { to: '/admin/payment-gateways', label: 'Payment Gateways', icon: CreditCard },
+  { to: '/admin/scheduling', label: 'Scheduling', icon: CalendarClock },
+  { to: '/admin/payments', label: 'Payments', icon: Receipt },
   { to: '/admin/results', label: 'Results', icon: BarChart3 },
 ];
 

@@ -13,7 +13,16 @@
       "Bash(npx tsc *)",
       "Bash(npm run *)",
       "Bash(curl -s -X POST http://localhost:5000/api/auth/login -H \"Content-Type: application/json\" -d '{\"email\":\"admin@visaconsult.local\",\"password\":\"Admin@12345\"}')",
-      "Bash(dotnet test *)"
+      "Bash(dotnet test *)",
+      "Bash(ls -d /private/tmp/claude-501/-Users-user-projects-VisaConsultation/*/scratchpad/pgdata 2>/dev/null; ls /private/tmp/claude-501/-Users-user-projects-VisaConsultation/af2a779f-626a-4303-8f8f-7db91b13d594/scratchpad/ 2>/dev/null)",
+      "Bash(ls /opt/homebrew/opt/postgresql*/bin/initdb /usr/local/opt/postgresql*/bin/initdb 2>/dev/null | head -5; which initdb pg_ctl 2>/dev/null)",
+      "Read(//usr/local/Cellar/**)",
+      "Read(//usr/local/**)",
+      "Bash(/Library/PostgreSQL/16/bin/initdb -D /private/tmp/claude-501/-Users-user-projects-VisaConsultation/af2a779f-626a-4303-8f8f-7db91b13d594/scratchpad/pgdata -U postgres --auth=trust)",
+      "Bash(/Library/PostgreSQL/16/bin/pg_ctl -D /private/tmp/claude-501/-Users-user-projects-VisaConsultation/af2a779f-626a-4303-8f8f-7db91b13d594/scratchpad/pgdata -o '-p 5433 -k /tmp' -l /private/tmp/claude-501/-Users-user-projects-VisaConsultation/af2a779f-626a-4303-8f8f-7db91b13d594/scratchpad/pgdata/server.log start)",
+      "Bash(/Library/PostgreSQL/16/bin/psql -h localhost -p 5433 -U postgres -c \"CREATE DATABASE visaconsultation;\")",
+      "Bash(curl -s -o /dev/null -w \"health: %{http_code}\\\\n\" http://localhost:5000/health)",
+      "Bash(curl -s -w \"\\\\nHTTP %{http_code}\\\\n\" -X POST http://localhost:5000/api/payments/initialize -H \"Content-Type: application/json\" -d '{\"feeKey\":\"ONE_ON_ONE_CONSULTATION_FEE\",\"email\":\"guest@example.com\",\"fullName\":\"Guest Person\"}')"
     ]
   }
 }

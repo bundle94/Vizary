@@ -57,3 +57,23 @@ public interface IRuleRepository : IRepository<Rule>
     Task<Rule?> GetByIdWithCountriesAsync(Guid id, CancellationToken ct = default);
     Task<Rule?> FindMatchingActiveRuleAsync(Guid originCountryId, Guid destinationCountryId, CancellationToken ct = default);
 }
+
+public interface IFeeRepository : IRepository<Fee>
+{
+    Task<Fee?> GetByKeyAsync(string key, CancellationToken ct = default);
+}
+
+public interface IPaymentTransactionRepository : IRepository<PaymentTransaction>
+{
+    Task<PaymentTransaction?> GetByReferenceAsync(string reference, CancellationToken ct = default);
+}
+
+public interface IPaymentGatewayRepository : IRepository<PaymentGateway>
+{
+    Task<PaymentGateway?> GetActiveAsync(CancellationToken ct = default);
+}
+
+public interface ISchedulingPlatformRepository : IRepository<SchedulingPlatform>
+{
+    Task<SchedulingPlatform?> GetActiveAsync(CancellationToken ct = default);
+}

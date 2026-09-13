@@ -7,6 +7,7 @@ import type {
   ConsultationStatsGranularity,
   CountryTravelCountDto,
   GuestConsultationCountDto,
+  PaymentTotalDto,
   QuestionScoreSummaryDto,
   TopCountriesDto,
   UserAdminDto,
@@ -20,6 +21,18 @@ const GRANULARITY_OPTIONS: { value: ConsultationStatsGranularity; label: string 
   { value: 'Last7Days', label: 'Last 7 days' },
   { value: 'Year', label: 'Year' },
 ];
+
+// NGN plus the currencies Stripe is routed to for — the only ones the platform's payment
+// gateways currently ever charge in.
+const CURRENCY_OPTIONS = ['NGN', 'USD', 'EUR', 'GBP'];
+
+function formatCurrency(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`;
+  }
+}
 
 function chartTitle(granularity: ConsultationStatsGranularity): string {
   const now = new Date();
@@ -92,6 +105,8 @@ export function AdminDashboardPage() {
   const [topCountries, setTopCountries] = useState<TopCountriesDto | null>(null);
   const [showOrigin, setShowOrigin] = useState(false);
   const [guestCount, setGuestCount] = useState<number | null>(null);
+  const [paymentTotals, setPaymentTotals] = useState<PaymentTotalDto[]>([]);
+  const [totalsCurrency, setTotalsCurrency] = useState('NGN');
 
   useEffect(() => {
     apiClient.get<UserAdminDto[]>('/api/admin/users').then((res) => setUsers(res.data));
@@ -99,6 +114,7 @@ export function AdminDashboardPage() {
     apiClient.get<QuestionScoreSummaryDto>('/api/admin/questions/score-summary').then((res) => setScoreSummary(res.data));
     apiClient.get<TopCountriesDto>('/api/admin/results/top-countries').then((res) => setTopCountries(res.data));
     apiClient.get<GuestConsultationCountDto>('/api/admin/results/guest-count').then((res) => setGuestCount(res.data.count));
+    apiClient.get<PaymentTotalDto[]>('/api/admin/payments/totals').then((res) => setPaymentTotals(res.data));
   }, []);
 
   useEffect(() => {
@@ -201,6 +217,29 @@ export function AdminDashboardPage() {
           ) : (
             <div className="flex h-24 items-center justify-center text-sm text-slate-400">Loading…</div>
           )}
+        </Card>
+
+        <Card>
+          <div className="mb-1 flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-slate-800">Total amount made</p>
+            <select
+              value={totalsCurrency}
+              onChange={(e) => setTotalsCurrency(e.target.value)}
+              className="shrink-0 rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            >
+              {CURRENCY_OPTIONS.map((currency) => (
+                <option key={currency} value={currency}>
+                  {currency}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="mb-4 text-xs text-slate-500">Total of all successful payments received in the selected currency.</p>
+          <div className="flex h-24 items-center">
+            <p className="text-3xl font-bold text-slate-900">
+              {formatCurrency(paymentTotals.find((t) => t.currency === totalsCurrency)?.totalAmount ?? 0, totalsCurrency)}
+            </p>
+          </div>
         </Card>
       </div>
     </div>

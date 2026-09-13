@@ -21,6 +21,10 @@ public class AppDbContext : DbContext
     public DbSet<ConsultationSubmissionLog> ConsultationSubmissionLogs => Set<ConsultationSubmissionLog>();
     public DbSet<Testimonial> Testimonials => Set<Testimonial>();
     public DbSet<Rule> Rules => Set<Rule>();
+    public DbSet<Fee> Fees => Set<Fee>();
+    public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
+    public DbSet<PaymentGateway> PaymentGateways => Set<PaymentGateway>();
+    public DbSet<SchedulingPlatform> SchedulingPlatforms => Set<SchedulingPlatform>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

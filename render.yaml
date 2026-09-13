@@ -57,6 +57,26 @@ services:
         sync: false
       - key: SeedAdmin__FullName
         value: Platform Admin
+      - key: Paystack__SecretKey
+        sync: false
+      - key: Paystack__PublicKey
+        sync: false
+      - key: Flutterwave__SecretKey
+        sync: false
+      - key: Flutterwave__PublicKey
+        sync: false
+      - key: Flutterwave__RedirectUrl
+        sync: false
+      - key: Stripe__SecretKey
+        sync: false
+      - key: Stripe__PublicKey
+        sync: false
+      - key: Stripe__SuccessUrl
+        sync: false
+      - key: Stripe__CancelUrl
+        sync: false
+      - key: Calendly__SchedulingUrl
+        sync: false
       # Render can't template two service URLs together in one field, and fromService only exposes
       # private-network host/port — so this points at vizary-frontend's default *.onrender.com URL,
       # which is deterministic from its service name below. Update both if you rename either service

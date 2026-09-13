@@ -18,6 +18,9 @@ public static class DbSeeder
         await SeedQuestionsAsync(context);
         await SeedMenuAsync(context);
         await SeedTestimonialsAsync(context);
+        await SeedFeesAsync(context);
+        await SeedPaymentGatewaysAsync(context);
+        await SeedSchedulingPlatformsAsync(context);
         await context.SaveChangesAsync();
     }
 
@@ -202,5 +205,53 @@ public static class DbSeeder
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         }));
+    }
+
+    private static async Task SeedFeesAsync(AppDbContext context)
+    {
+        // Per-key upsert (not a single "any row exists" bail-out) so new fees introduced later
+        // also backfill into databases seeded before they existed.
+        await UpsertFeeAsync(context, "ONE_ON_ONE_CONSULTATION_FEE", 100.00m, "USD");
+    }
+
+    private static async Task UpsertFeeAsync(AppDbContext context, string key, decimal amount, string currency)
+    {
+        if (await context.Fees.AnyAsync(f => f.Key == key)) return;
+
+        context.Fees.Add(new Fee
+        {
+            Id = Guid.NewGuid(),
+            Key = key,
+            Amount = amount,
+            Currency = currency,
+            IsActive = true
+        });
+    }
+
+    private static async Task SeedPaymentGatewaysAsync(AppDbContext context)
+    {
+        // Per-name upsert (not a single "any row exists" bail-out) so a new gateway introduced
+        // later — once a matching IPaymentProvider is registered — also backfills into databases
+        // seeded before it existed. Paystack stays the default active gateway; new ones seed inactive
+        // so switching to them is always a deliberate admin action, not a silent behavior change.
+        await UpsertPaymentGatewayAsync(context, "Paystack", isActive: true);
+        await UpsertPaymentGatewayAsync(context, "Flutterwave", isActive: false);
+        // Stripe is routed to automatically by currency (see PaymentService), never admin-activated —
+        // seeded as non-selectable so the admin page can list it without a radio option.
+        await UpsertPaymentGatewayAsync(context, "Stripe", isActive: false, isSelectable: false);
+    }
+
+    private static async Task UpsertPaymentGatewayAsync(AppDbContext context, string name, bool isActive, bool isSelectable = true)
+    {
+        if (await context.PaymentGateways.AnyAsync(g => g.Name == name)) return;
+
+        context.PaymentGateways.Add(new PaymentGateway { Id = Guid.NewGuid(), Name = name, IsActive = isActive, IsSelectable = isSelectable });
+    }
+
+    private static async Task SeedSchedulingPlatformsAsync(AppDbContext context)
+    {
+        if (await context.SchedulingPlatforms.AnyAsync(p => p.Name == "Calendly")) return;
+
+        context.SchedulingPlatforms.Add(new SchedulingPlatform { Id = Guid.NewGuid(), Name = "Calendly", IsActive = true });
     }
 }

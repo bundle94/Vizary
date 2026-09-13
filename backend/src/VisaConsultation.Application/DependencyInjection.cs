@@ -18,6 +18,11 @@ public static class DependencyInjection
         services.AddScoped<IConsultationService, ConsultationService>();
         services.AddScoped<ITestimonialService, TestimonialService>();
         services.AddScoped<IRuleService, RuleService>();
+        services.AddScoped<IFeeService, FeeService>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IPaymentGatewayService, PaymentGatewayService>();
+        services.AddScoped<ISchedulingPlatformService, SchedulingPlatformService>();
 
         return services;
     }
